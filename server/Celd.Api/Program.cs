@@ -17,7 +17,7 @@ var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.Sa
 // Any IInterceptor registered in DI is attached; production registers none (tests use this seam).
 builder.Services.AddDbContext<CeldDbContext>((sp, options) =>
 {
-    var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection")
+    var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString("Celd")
         ?? throw new InvalidOperationException("ConnectionStrings:Celd is not configured. See README, 'Configure secrets'.");
     options.UseNpgsql(connectionString);
     options.AddInterceptors(sp.GetServices<IInterceptor>());
