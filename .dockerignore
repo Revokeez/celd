@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+.env.*
+**/bin/
+**/obj/
+**/node_modules/
+**/.vs/
+**/.idea/
+client/dist/
+tests/

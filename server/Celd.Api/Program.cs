@@ -8,8 +8,13 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.AspNetCore.DataProtection;
+using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo("/app/keys"))
+    .SetApplicationName("CELD");
 var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 
 // ---- Entity Framework Core + relational database -------------------------------------------
@@ -95,6 +100,12 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+// Serve the React frontend.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+// Send unknown frontend routes to React.
+app.MapFallbackToFile("index.html");
 
 // ---- Database creation and seed (SRS §2.3) ------------------------------------------------------
 // Known limitation: EnsureCreated, not migrations. See docs/adr/ADR-002 and README "Known limitations".
