@@ -34,7 +34,7 @@ trap cleanup EXIT
   echo "| Commit | \`$SHA\` |"
   echo "| Date (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
   echo "| Machine | $(uname -s) $(uname -r) |"
-  echo "| Empty folder | \`$WORK\` |"
+  echo "| Empty folder | new temporary directory (mktemp -d) |"
   echo "| Script | \`scripts/clean-checkout.sh\` (follows README sections 1-6) |"
 } > "$REPORT"
 

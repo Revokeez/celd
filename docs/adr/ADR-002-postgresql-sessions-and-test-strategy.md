@@ -3,6 +3,8 @@
 **Status:** Proposed (Week 2, Day 3) — team to confirm. Builds on ADR-001; does not change its architecture.
 **Date:** 2026-11-06
 
+> Decision 4 (EnsureCreated) is superseded by [ADR-004](ADR-004-migrations-key-persistence-and-recovery.md) (EF Core migrations).
+
 ## Context
 
 Implementing ADR-001 forced four decisions that Week 1 left open:

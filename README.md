@@ -12,8 +12,10 @@ an Equipment Service and a Reservation Service, with service-unit tests as the m
 | Tests | xUnit, SQLite in-memory (service-unit), Testcontainers PostgreSQL (integration) | `tests/Celd.Tests/` |
 | DB mechanism probe | Plain SQL against a throwaway PostgreSQL | `db-probe/` |
 
-> **Status (Week 2, 2026-11-06):** code complete for UC-001 to UC-005. The C# build and test suite have
-> **not been run yet**. See [docs/week2-evidence.md](docs/week2-evidence.md) for exactly what has and has not been executed.
+> **Status (Day 7, 2026-12-06, revision `10637ab`):** UC-001 to UC-005 complete. **95 / 95 tests pass**
+> (53 unit + 42 integration on PostgreSQL 16). The release image is verified end to end on a production-like stack.
+> Traceability with executed results: [docs/rtm.md](docs/rtm.md). Day 7 risks: [docs/day7-risk-register.md](docs/day7-risk-register.md).
+> Items still open are listed in [docs/rtm.md §3](docs/rtm.md#3-still-open).
 
 ---
 
@@ -34,10 +36,14 @@ No Docker? Point both at any PostgreSQL 16 server instead (see section 3 and sec
 docker compose up -d          # PostgreSQL 16 on localhost:5432, data kept in a named volume
 ```
 
-The compose file reads `POSTGRES_PASSWORD` from your shell or a local `.env` file (git-ignored). Example:
+The compose file reads `POSTGRES_PASSWORD` from your shell or a local `.env` file (git-ignored).
+Copy [.env.example](.env.example) and replace every value. Example:
 
 ```bash
-echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+cp .env.example .env     # then edit by hand, or generate a different random value for each key:
+for k in POSTGRES_PASSWORD SEED_STUDENT1_PASSWORD SEED_STUDENT2_PASSWORD SEED_STAFF1_PASSWORD; do
+  sed -i "s/^$k=.*/$k=$(openssl rand -hex 16)/" .env
+done
 ```
 
 ## 3. Configure secrets (never committed)
@@ -54,6 +60,14 @@ dotnet user-secrets set "Seed:Users:1:Password" "<choose a password for student2
 dotnet user-secrets set "Seed:Users:2:Password" "<choose a password for staff1>"
 ```
 
+**Option B: environment variables** (same settings; they override user-secrets; used by CI and `scripts/clean-checkout.sh`):
+
+```bash
+set -a; . ./.env; set +a
+export ConnectionStrings__Celd="Host=localhost;Port=5432;Database=celd;Username=celd;Password=$POSTGRES_PASSWORD"
+export Seed__Users__0__Password="$SEED_STUDENT1_PASSWORD" Seed__Users__1__Password="$SEED_STUDENT2_PASSWORD" Seed__Users__2__Password="$SEED_STAFF1_PASSWORD"
+```
+
 Share demo passwords with your team through a private channel, never in Git, chat logs, or the README (SRS §2.3).
 A seed user with no password is skipped with a warning; there is no default password.
 
@@ -66,11 +80,11 @@ dotnet run
 
 # Terminal 2 — client on http://localhost:5173 (proxies /api to the server)
 cd client
-npm install        # first time; commit the generated package-lock.json
+npm ci             # installs exactly what package-lock.json lists
 npm run dev
 ```
 
-On first start the server creates the schema and seeds 7 equipment items and 3 accounts:
+On start the server applies any pending **EF Core migrations** (ADR-004), then seeds 7 equipment items and 3 accounts the first time:
 
 | User name | Role |
 | --- | --- |
@@ -79,6 +93,27 @@ On first start the server creates the schema and seeds 7 equipment items and 3 a
 | `staff1` | Lending Staff |
 
 Set `"Seed:PerformanceData": true` to add the 50-item / 100-history data set for NFR-PERF-001.
+
+### 4a. Production-like run and release verification
+
+The release image (API + built client on one origin) and PostgreSQL, configured as in production
+(see [docs/deployment.md](docs/deployment.md)):
+
+```bash
+GIT_SHA=$(git rev-parse HEAD) docker compose -f docker-compose.prod.yml up -d --build   # http://localhost:8080
+curl -s http://localhost:8080/api/version      # {"commit":"<sha>","environment":"Production",...}
+curl -s http://localhost:8080/healthz          # Healthy
+```
+
+| Script | What it proves | Output |
+| --- | --- | --- |
+| `scripts/verify-release.sh` | Builds the image from HEAD on a fresh database. Then: exact SHA, masked production config, Reserve → Pickup → Return, restart with session continuity and persistence, performance on the specified dataset, backup → data loss → restore | `docs/evidence/release-<sha>.md` |
+| `scripts/clean-checkout.sh` | AC-13: fresh clone, README steps only, full tests, client build, start, smoke test | `docs/evidence/clean-checkout-<sha>.md` |
+| `scripts/smoke.mjs` | Post-deploy lifecycle and after-restart checks against any URL, including the hosted one | stdout (Markdown) |
+| `scripts/perf.mjs` | NFR-PERF-001 timings on a running server | stdout (Markdown) |
+| `scripts/backup.sh`, `scripts/restore.sh` | Database backup and restore ([docs/recovery.md](docs/recovery.md)) | `backups/` (git-ignored) |
+
+`verify-release.sh` deletes the local `celd-prod` Docker volume first, so it always starts empty.
 
 ## 5. How the code maps to the architecture diagram
 
@@ -91,7 +126,7 @@ Set `"Seed:PerformanceData": true` to add the 50-item / 100-history data set for
 | Equipment Service | `Application/EquipmentService.cs` — catalog, computed availability |
 | Reservation Service | `Application/ReservationService.cs` — create, ownership, transitions, saves |
 | History Operations | `Application/HistoryOperations.cs` — builds events, never saves on its own |
-| Entity Framework Core | `Data/CeldDbContext.cs` — filtered unique index, concurrency token |
+| Entity Framework Core | `Data/CeldDbContext.cs` — filtered unique index, concurrency token; `Data/Migrations/` — schema (ADR-004) |
 | Relational Database | PostgreSQL 16 |
 
 Where each critical rule is enforced:
@@ -106,6 +141,9 @@ Where each critical rule is enforced:
 | Stale updates | `Reservation.Version` concurrency token | A change based on an outdated read gets 409 `stale_state`. |
 | BR-RES-004 atomic history | `ReservationService` + `HistoryOperations` | Change and event are saved in **one** `SaveChanges` call, which is one transaction. |
 | FR-AUT-002 sign-out | `Auth/SessionCookieEvents.cs` | Sessions are stored server-side; a copied cookie stops working after sign-out. |
+| Session continuity | `CeldDbContext.DataProtectionKeys` (ADR-004) | Cookie encryption keys live in PostgreSQL, so restarts and redeploys keep users signed in. |
+| Sign-in abuse, flooding | `Http/Operations.cs` `RateLimits` | 10 sign-in attempts and 300 API requests per minute per client IP, then 429. |
+| Central service growth | `Unit/ArchitectureGuardrailTests.cs` (ADR-005) | CI fails if the central service gains data access, state, more than 4 dependencies or 15 public methods. |
 | NFR-SEC-002 CSRF | `[AutoValidateAntiforgeryToken]` on `AuthController`, `ReservationsController`, `StaffReservationsController` (ADR-003) | Every POST needs the `RequestVerificationToken` header. A missing or invalid token gets a plain 400. |
 
 ## 6. Test
@@ -123,11 +161,18 @@ Without Docker, point them at any PostgreSQL server you can create databases on:
 export CELD_TEST_POSTGRES="Host=localhost;Port=5432;Username=postgres;Password=<pw>"
 ```
 
-To keep evidence (NFR-TEST-001), save the results file with the commit it ran on:
+To keep evidence (NFR-TEST-001), save the results file with the commit it ran on, then add the result to [docs/rtm.md](docs/rtm.md):
 
 ```bash
-dotnet test tests/Celd.Tests --logger "trx;LogFileName=$(git rev-parse --short HEAD).trx" --results-directory docs/evidence
+dotnet test tests/Celd.Tests --logger "trx;LogFileName=tests-$(git rev-parse --short HEAD).trx" --results-directory docs/evidence
 ```
+
+| Folder | Tier | Count @ `10637ab` |
+| --- | --- | --- |
+| `Unit/` | Service-unit on SQLite, transition table, architecture guardrails | 53 |
+| `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, Day 7 findings | 42 |
+
+Adding a schema change: `dotnet ef migrations add <Name> --project server/Celd.Api --output-dir Data/Migrations` (needs `dotnet tool install -g dotnet-ef`). Test IT-OPS-03 fails if you forget.
 
 Database mechanism probe (no .NET needed, needs PostgreSQL server binaries):
 
@@ -140,7 +185,7 @@ The manual end-to-end procedure (NFR-TEST-002) is in [docs/acceptance-procedure.
 ## 7. API summary
 
 All errors are `application/problem+json` with `status`, `title`, `detail`, `category`
-(`Validation`, `Unauthenticated`, `Forbidden`, `NotFound`, `Conflict`, or `ServerError`) and `errorCode`.
+(`Validation`, `Unauthenticated`, `Forbidden`, `NotFound`, `Conflict`, `RateLimited` (429), or `ServerError`) and `errorCode`.
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
@@ -158,6 +203,8 @@ All errors are `application/problem+json` with `status`, `title`, `detail`, `cat
 | POST | `/api/reservations/{id}/pickup` | Staff | |
 | POST | `/api/reservations/{id}/return` | Staff | |
 | GET | `/api/staff/reservations?status=` | Staff | 400 `invalid_status_filter` |
+| GET | `/api/version` | Anyone | Running commit SHA and environment (AC-15) |
+| GET | `/healthz` | Anyone | `Healthy` when the database is reachable; not rate limited |
 
 There is no DELETE endpoint (BR-RES-008).
 
@@ -166,16 +213,18 @@ There is no DELETE endpoint (BR-RES-008).
 | Symptom | Cause and fix |
 | --- | --- |
 | `ConnectionStrings:Celd is not configured` | Run the user-secrets commands in section 3. |
+| 429 `rate_limited` | More than 10 sign-ins or 300 API calls in a minute from one IP. Wait a minute, or raise `RateLimiting:*:PermitLimit`. Behind a proxy, set `ForwardedHeaders__Enabled=true` or every user shares one limit. |
+| `relation "..." already exists` at startup | A database made by an old build. Current builds baseline it automatically (ADR-004). If it persists, restore a backup ([docs/recovery.md](docs/recovery.md)). |
 | Sign-in always fails | That seed user had no password when the database was first seeded. Set it, then drop the `celd` database (or `docker compose down -v`) and restart. |
 | Every POST returns 400 `Bad Request` | Missing or stale CSRF token. Send it in the `RequestVerificationToken` header, and call `/api/auth/csrf` again after sign-in or sign-out. `api.ts` does this; custom scripts must too. |
 | Integration tests fail to start | Docker is not running. Start it, or set `CELD_TEST_POSTGRES`. |
 | `db-probe/run-probe.sh` loads nothing when run as root | The `postgres` account must be able to read `db-probe/schema.sql`. Run it from a folder that account can read. |
 
-## 9. Known limitations (Week 2)
+## 9. Known limitations (Day 7)
 
-- **Not yet executed:** the .NET build and the C# test suite. See `docs/week2-evidence.md`.
-- **Schema creation uses `EnsureCreated`, not migrations.** Fine for a fresh database; it cannot evolve an existing one. Planned switch to EF migrations before deployment (Week 4). Recorded in ADR-002.
-- **Data Protection keys are not persisted.** Restarting the server signs everyone out, and multiple instances would not share sessions. Must be configured before deployment.
+- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), scripted clean-checkout run (AC-13), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), stakeholder decisions on R1/R2.
+- **No per-student reservation limit, no expiry of abandoned reservations** (Day 7 R1, R2). Confirmed by tests. Mitigations are proposed and wait for stakeholder approval because they change business rules.
+- Migrations run at application startup. Fine for one instance; with several, run them as a separate deploy step (ADR-004).
 - Every authenticated request checks the session table, which costs one indexed query per request.
 - The client has no automated browser test yet; NFR-TEST-002 uses the witnessed manual procedure for now.
 - The Staff queue defaults to "All statuses" (SRS question Q6 still open).
@@ -184,3 +233,8 @@ There is no DELETE endpoint (BR-RES-008).
 
 - [ADR-001](docs/adr/ADR-001-central-application-service.md) — Profile B architecture (Week 1; kept as originally decided).
 - [ADR-002](docs/adr/ADR-002-postgresql-sessions-and-test-strategy.md) — PostgreSQL, server-side sessions, two-tier tests (Week 2).
+- [ADR-003](docs/adr/ADR-003-csrf-by-annotation.md) — CSRF declared by annotation only.
+- [ADR-004](docs/adr/ADR-004-migrations-key-persistence-and-recovery.md) — EF Core migrations, database-stored keys, tested recovery (Day 7).
+- [ADR-005](docs/adr/ADR-005-central-service-growth-guardrails.md) — Profile B disadvantages and guardrails for the central service (Day 7).
+
+Other documents: [rtm.md](docs/rtm.md) · [day7-risk-register.md](docs/day7-risk-register.md) · [deployment.md](docs/deployment.md) · [recovery.md](docs/recovery.md) · [ci-quality-gates.md](docs/ci-quality-gates.md) · [acceptance-procedure.md](docs/acceptance-procedure.md)

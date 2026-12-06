@@ -43,6 +43,8 @@ Use two browser windows: a normal one and a private one, so two users can be sig
 
 ## Part C — Performance (AC-16, NFR-PERF-001)
 
+> Automated equivalent: `scripts/perf.mjs` (run by `scripts/verify-release.sh`). Executed result at `10637ab`: [evidence/release-10637ab.md](evidence/release-10637ab.md) §5. The manual steps below remain valid for a witnessed run.
+
 1. Set `"Seed:PerformanceData": true` in `appsettings.Development.json`. Drop the database and restart, so the server seeds at least 50 items and 100 historical reservations.
 2. Warm up: request each URL once and ignore the result.
 3. Time 10 requests of each, signed in where needed (paste the session cookie from the browser):

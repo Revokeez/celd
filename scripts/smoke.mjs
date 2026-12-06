@@ -140,7 +140,7 @@ async function lifecycle() {
   check(keep.status === 201, `Reserve ${itemB.assetCode} and keep it for the restart check`, `reservation ${keep.json?.id}`);
 
   writeFileSync(statePath, JSON.stringify({ cookies: student.cookies, keptReservationId: keep.json.id, completedReservationId: id, commit: version.commit }, null, 2));
-  console.log(`\nSaved student1's cookies and reservation ids to \`${statePath}\` (local only, git-ignored).`);
+  console.log("\nSaved student1's cookies and reservation ids to a local state file for the after-restart check (not committed).");
 }
 
 async function afterRestart() {
