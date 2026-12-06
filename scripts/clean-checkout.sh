@@ -100,5 +100,15 @@ printf '\n' >> "$REPORT"
 node scripts/smoke.mjs lifecycle --url http://localhost:5080 --expect-sha "$SHA" --expect-env Development --state "$WORK/state.json" \
   | sed 's/^## /### 8. /' >> "$REPORT"
 
+# The report is committed to a public repository: replace local paths (they contain the user name).
+node -e '
+  const fs = require("fs");
+  const [file, ...paths] = process.argv.slice(1);
+  let s = fs.readFileSync(file, "utf8");
+  for (const p of paths.filter(Boolean)) s = s.split(p).join("<clean-clone>");
+  s = s.replace(/[A-Za-z]:\\Users\\[^\\\s]+/g, "<home>").replace(/\/(home|Users)\/[^\/\s]+/g, "<home>");
+  fs.writeFileSync(file, s);
+' "$REPORT" "$(cygpath -w "$WORK" 2>/dev/null || true)" "$WORK"
+
 printf '\n## Result\n\nEvery step above ran in a fresh clone with no files from the developer working copy. **Reproducible: yes.**\n' >> "$REPORT"
 echo "Report: $REPORT"
