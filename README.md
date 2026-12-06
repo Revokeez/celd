@@ -88,7 +88,9 @@ npm ci             # installs exactly what package-lock.json lists
 npm run dev
 ```
 
-On start the server applies any pending **EF Core migrations** (ADR-004), then seeds 7 equipment items and 3 accounts the first time:
+On start the server applies any pending **EF Core migrations** (ADR-004), then seeds 7 equipment items and 3 accounts the first time.
+Seeding is **off by default** (`appsettings.json`) and on in Development (`appsettings.Development.json`, used by `dotnet run`).
+Anywhere else, set `Seed__Enabled=true` to seed (the production-like stack and the Render setup in docs/deployment.md do).
 
 | User name | Role |
 | --- | --- |
@@ -188,7 +190,28 @@ dotnet test tests/Celd.Tests --logger "trx;LogFileName=tests-$(git rev-parse --s
 | `Unit/` | Service-unit on SQLite, transition table, SRS v1.2 rules (`ReservationPolicyTests`), architecture guardrails | 68 |
 | `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, SRS v1.2 rules incl. a parallel race for the cap (`ReservationRulesTests`), browser security headers (`SecurityHeadersTests`) | 52 |
 
-Adding a schema change: `dotnet ef migrations add <Name> --project server/Celd.Api --output-dir Data/Migrations` (needs `dotnet tool install -g dotnet-ef`). Test IT-OPS-03 fails if you forget.
+**Adding and applying schema changes**
+
+Create a migration after modifying the entity models or database configuration:
+
+```bash
+dotnet ef migrations add <Name> --project server/Celd.Api --output-dir Data/Migrations
+```
+This needs `dotnet tool install -g dotnet-ef`. Test IT-OPS-03 fails if you forget.
+
+This generates migration files but does not modify the database.
+
+To apply pending migrations manually to a specific database:
+
+```bash
+dotnet ef database update --project server/Celd.Api --connection "YOUR_CONNECTION_STRING"
+```
+
+The `--connection` option overrides the connection string configured by the design-time DbContext factory.
+
+**Important:** CELD normally applies pending migrations automatically when the API starts (ADR-004). Manual execution is generally unnecessary for the normal single-instance deployment. Use the manual command when you intentionally need to apply migrations yourself, such as during database maintenance.
+
+Never commit connection strings containing credentials.
 
 Database mechanism probe (no .NET needed, needs PostgreSQL server binaries):
 
