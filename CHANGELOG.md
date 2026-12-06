@@ -27,6 +27,15 @@
   - These replace `Day7FindingsTests`.
 - The smoke test checks the cap and the cooldown on every release verification.
 
+### Documentation
+
+- `docs/day7-risk-register.md`: approval recorded with the SRS v1.2 rule text; R1 and R2 marked implemented, with their verification.
+- `docs/rtm.md`: new rows BR-RES-009 to BR-RES-011; results at `d22442b` (114 / 114).
+- `README.md`: v1.2 rules, the `Reservations` settings, new 409 codes and the Expired filter.
+- ADR-005: where the new rules went, and that the central service did not grow.
+- `docs/deployment.md`: the reservation settings.
+- `docs/recovery.md`: warning about rolling back to a release older than `d22442b`.
+
 ## Day 7 hardening — 2026-12-06
 
 **Branch:** `day7-hardening`, based on `origin/main` at `768fd80`

@@ -53,6 +53,10 @@ Then resume the service and run the smoke check ([deployment.md](deployment.md) 
 
 **Why rollback needs no database step:** migrations follow expand/contract (ADR-004). A release only *adds* tables and columns, and the removal of old ones waits a full release. The previous image therefore runs on the newer schema. Restore from backup (§2) only if a release corrupted data.
 
+**Exception: rolling back to a release older than `d22442b`.** Once any reservation has expired, the database holds rows that older code cannot read: status `Expired`, and history events with no actor. Older releases fail on the reservation and history pages. To go back past `d22442b`:
+1. Roll back only to `d22442b` or newer if at all possible. To switch the new rules off without code, set `Reservations__MaxActivePerStudent=1000`, `Reservations__CancelCooldownMinutes=0` and `Reservations__PickupWindowHours=100000`, then restart.
+2. Otherwise restore a backup taken **before** `d22442b` was deployed (§2). Changes made since that backup are lost.
+
 *Tested:* the old-code-on-new-schema property is covered by IT-OPS-04, where a database at the previous schema upgrades and keeps working. The Render Rollback button itself has not been exercised yet. Do it once at the next deploy and record the result here.
 
 ## 4. Failed migration at startup

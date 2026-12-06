@@ -1,7 +1,7 @@
 # Campus Equipment Lending Desk (CELD) — Group 2
 
 Students reserve campus equipment; lending-desk staff record pickup and return.
-Built to CELD SRS v1.1.1 with **Profile B**: a Central Application Service in front of
+Built to CELD SRS v1.1.1, plus the v1.2 reservation rules approved on Day 7 (BR-RES-009 to BR-RES-011), with **Profile B**: a Central Application Service in front of
 an Equipment Service and a Reservation Service, with service-unit tests as the main test style.
 
 | Part | Technology | Folder |
@@ -12,8 +12,9 @@ an Equipment Service and a Reservation Service, with service-unit tests as the m
 | Tests | xUnit, SQLite in-memory (service-unit), Testcontainers PostgreSQL (integration) | `tests/Celd.Tests/` |
 | DB mechanism probe | Plain SQL against a throwaway PostgreSQL | `db-probe/` |
 
-> **Status (Day 7, 2026-12-06, revision `10637ab`):** UC-001 to UC-005 complete. **95 / 95 tests pass**
-> (53 unit + 42 integration on PostgreSQL 16). The release image is verified end to end on a production-like stack.
+> **Status (Day 7, 2026-12-06, revision `d22442b`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
+> (cap of 2, 48-hour pickup window, 10-minute cooldown). **114 / 114 tests pass** (68 unit + 46 integration on PostgreSQL 16).
+> The release image was last verified end to end on the production-like stack at `10637ab`.
 > Traceability with executed results: [docs/rtm.md](docs/rtm.md). Day 7 risks: [docs/day7-risk-register.md](docs/day7-risk-register.md).
 > Items still open are listed in [docs/rtm.md §3](docs/rtm.md#3-still-open).
 
@@ -94,6 +95,15 @@ On start the server applies any pending **EF Core migrations** (ADR-004), then s
 
 Set `"Seed:PerformanceData": true` to add the 50-item / 100-history data set for NFR-PERF-001.
 
+Reservation rules (SRS v1.2) are settings in the `Reservations` section of `appsettings.json`. Override them with environment variables such as `Reservations__MaxActivePerStudent`:
+
+| Setting | Default | Rule |
+| --- | --- | --- |
+| `MaxActivePerStudent` | 2 | BR-RES-009: active (Reserved + Checked out) reservations per student |
+| `PickupWindowHours` | 48 | BR-RES-010: a Reserved reservation expires after this long without pickup |
+| `CancelCooldownMinutes` | 10 | BR-RES-011: wait before re-reserving an item you cancelled |
+| `ExpirySweepSeconds` | 300 | How often the expiry job runs (it also runs at startup) |
+
 ### 4a. Production-like run and release verification
 
 The release image (API + built client on one origin) and PostgreSQL, configured as in production
@@ -137,7 +147,10 @@ Where each critical rule is enforced:
 | BR-AUT-002 ownership | `ReservationService.CanView` | A Student acting on someone else's reservation gets 404, the same as a missing record. |
 | BR-AUT-003 staff-only | `[Authorize(Roles = "Staff")]` + `CentralApplicationService.Require` | Two independent checks. |
 | BR-RES-002 one active | `CeldDbContext` filtered unique index `IX_Reservations_OneActivePerItem` | The database rejects the second active row; the service maps it to 409. |
-| BR-RES-003 transitions | `ReservationTransitions.Legal` | A three-row table. Everything else is refused. |
+| BR-RES-003 transitions | `ReservationTransitions.Legal` + `CanExpire` | Three user transitions, plus the system transition Reserved → Expired. Everything else is refused. |
+| BR-RES-009 cap of 2 | `ReservationPolicy` + student row lock in `ReservationService.CreateAsync` | The lock makes one student's parallel requests run one at a time, so the count is always current. Refused with 409 `reservation_limit_reached`. |
+| BR-RES-010 expiry after 48 h | `ReservationExpiryWorker` → `ReservationService.ExpireOverdueAsync` | Each expiry is saved with its `Expired` history event (actor "System"). A pickup arriving at the same moment wins through the `Version` token. |
+| BR-RES-011 cooldown of 10 min | `ReservationPolicy` | Uses the student's own recent `Cancelled` event for that item. Refused with 409 `cooldown_active`. |
 | Stale updates | `Reservation.Version` concurrency token | A change based on an outdated read gets 409 `stale_state`. |
 | BR-RES-004 atomic history | `ReservationService` + `HistoryOperations` | Change and event are saved in **one** `SaveChanges` call, which is one transaction. |
 | FR-AUT-002 sign-out | `Auth/SessionCookieEvents.cs` | Sessions are stored server-side; a copied cookie stops working after sign-out. |
@@ -167,10 +180,10 @@ To keep evidence (NFR-TEST-001), save the results file with the commit it ran on
 dotnet test tests/Celd.Tests --logger "trx;LogFileName=tests-$(git rev-parse --short HEAD).trx" --results-directory docs/evidence
 ```
 
-| Folder | Tier | Count @ `10637ab` |
+| Folder | Tier | Count @ `d22442b` |
 | --- | --- | --- |
-| `Unit/` | Service-unit on SQLite, transition table, architecture guardrails | 53 |
-| `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, Day 7 findings | 42 |
+| `Unit/` | Service-unit on SQLite, transition table, SRS v1.2 rules (`ReservationPolicyTests`), architecture guardrails | 68 |
+| `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, SRS v1.2 rules incl. a parallel race for the cap (`ReservationRulesTests`) | 46 |
 
 Adding a schema change: `dotnet ef migrations add <Name> --project server/Celd.Api --output-dir Data/Migrations` (needs `dotnet tool install -g dotnet-ef`). Test IT-OPS-03 fails if you forget.
 
@@ -196,13 +209,13 @@ All errors are `application/problem+json` with `status`, `title`, `detail`, `cat
 | POST | `/api/auth/login` | Anyone | 401 `invalid_credentials` for any bad credential |
 | POST | `/api/auth/logout` | Signed in | Revokes the server-side session |
 | GET | `/api/auth/me` | Signed in | |
-| POST | `/api/reservations` `{ equipmentItemId }` | Student | 201, or 409 `item_unavailable` |
+| POST | `/api/reservations` `{ equipmentItemId }` | Student | 201, or 409 `item_unavailable`, `reservation_limit_reached` (BR-RES-009) or `cooldown_active` (BR-RES-011). Reserved reservations include `pickupByUtc` |
 | GET | `/api/reservations/mine` | Student | |
 | GET | `/api/reservations/{id}` and `/history` | Owner or Staff | 404 for other students |
 | POST | `/api/reservations/{id}/cancel` | Owning Student | 409 `invalid_transition` / `stale_state` |
 | POST | `/api/reservations/{id}/pickup` | Staff | |
 | POST | `/api/reservations/{id}/return` | Staff | |
-| GET | `/api/staff/reservations?status=` | Staff | 400 `invalid_status_filter` |
+| GET | `/api/staff/reservations?status=` | Staff | `Reserved`, `CheckedOut`, `Returned`, `Cancelled` or `Expired`; otherwise 400 `invalid_status_filter` |
 | GET | `/api/version` | Anyone | Running commit SHA and environment (AC-15) |
 | GET | `/healthz` | Anyone | `Healthy` when the database is reachable; not rate limited |
 
@@ -222,8 +235,9 @@ There is no DELETE endpoint (BR-RES-008).
 
 ## 9. Known limitations (Day 7)
 
-- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), scripted clean-checkout run (AC-13), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), stakeholder decisions on R1/R2.
-- **No per-student reservation limit, no expiry of abandoned reservations** (Day 7 R1, R2). Confirmed by tests. Mitigations are proposed and wait for stakeholder approval because they change business rules.
+- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), scripted clean-checkout run (AC-13), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), release verification at `d22442b`.
+- Expiry runs every 5 minutes, so a reservation can stay Reserved for up to 5 minutes after its pickup deadline (BR-RES-010).
+- There is no staff override for the reservation cap (stakeholder question Q2 was settled as "not in the first version").
 - Migrations run at application startup. Fine for one instance; with several, run them as a separate deploy step (ADR-004).
 - Every authenticated request checks the session table, which costs one indexed query per request.
 - The client has no automated browser test yet; NFR-TEST-002 uses the witnessed manual procedure for now.

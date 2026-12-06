@@ -35,8 +35,8 @@ What Profile B still gives us, and why we keep it: one auditable place for calle
 
 | New kind of logic | Home | Example |
 | --- | --- | --- |
-| A rule about reservations | `ReservationService` or a policy class it calls | A per-student cap (R1), if approved |
-| A time-based rule | A policy class with `TimeProvider`, used by the domain service, plus a background job if needed | Expiry of abandoned reservations (R2), if approved |
+| A rule about reservations | `ReservationService` or a policy class it calls | Per-student cap (R1): **done in `d22442b`** as `ReservationPolicy`, called by `ReservationService.CreateAsync` |
+| A time-based rule | A policy class with `TimeProvider`, used by the domain service, plus a background job if needed | Expiry (R2): **done in `d22442b`** as `ReservationExpiryWorker` → `ReservationService.ExpireOverdueAsync`, with the pickup window from `ReservationPolicy` |
 | Cross-cutting HTTP protection | Middleware | Rate limiting (R3), already done this way |
 | A new area of the product | A new domain service, plus methods on the central service within budget | |
 
@@ -45,6 +45,6 @@ What Profile B still gives us, and why we keep it: one auditable place for calle
 ## Consequences
 
 - (+) Growth is visible and stopped at review time, not discovered in a later audit.
-- (+) The Day 7 mitigations have a defined home that does not make the central service bigger.
+- (+) The Day 7 mitigations have a defined home that does not make the central service bigger. Shown in practice at `d22442b`: three new business rules, and `CentralApplicationService` gained no methods and no dependencies (AG-01 to AG-05 pass).
 - (−) Reflection-based tests check structure, not intent. A rule hidden inside a delegating one-liner would not be caught, so code review is still needed.
 - (−) The budgets are judgement calls. They are kept small on purpose so the conversation happens early.

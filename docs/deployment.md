@@ -31,6 +31,7 @@ Environment variables (set in the Render dashboard, never in the repo):
 | `Seed__Enabled` | `true` for the first deploy, then may stay `true` (seeding is idempotent) | Creates the demo accounts and items once |
 | `Seed__Users__0__Password`, `__1__`, `__2__` | Shared privately with the team | Seed account passwords |
 | `DataProtection__KeysPath` | **Remove it if it was set.** | Keys are now stored in PostgreSQL (ADR-004). A path without a persistent disk loses the keys on every restart |
+| `Reservations__MaxActivePerStudent`, `Reservations__PickupWindowHours`, `Reservations__CancelCooldownMinutes` | Leave unset to use the approved values (2, 48, 10) | Set only if the stakeholder approves different values (SRS v1.2, BR-RES-009 to BR-RES-011) |
 
 `RENDER_GIT_COMMIT` is injected by Render, and `/api/version` reports it when no `Build__Commit` is baked in. That is how the running SHA is shown.
 
