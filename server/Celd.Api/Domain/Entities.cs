@@ -12,6 +12,12 @@ public enum ReservationStatus
     CheckedOut,
     Cancelled,
     Returned,
+
+    /// <summary>
+    /// SRS v1.2 change (Day 7 R2, approved 2026-12-06): a Reserved reservation not picked up within the
+    /// pickup window is closed by the system. Not active, so the item becomes available again.
+    /// </summary>
+    Expired,
 }
 
 /// <summary>A provisioned account (DR-002). Created only by seed/setup, never through the UI.</summary>
@@ -93,7 +99,8 @@ public class HistoryEvent
 
     public ReservationStatus ResultingStatus { get; set; }
 
-    public Guid ActorId { get; set; }
+    /// <summary>The person who made the change, or null when the system did (automatic expiry).</summary>
+    public Guid? ActorId { get; set; }
 
     public User? Actor { get; set; }
 

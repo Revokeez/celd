@@ -99,6 +99,7 @@ export function ReservationPage({ reservationId, user }: { reservationId: string
           <dt>Asset code</dt><dd><code>{r.assetCode}</code></dd>
           <dt>Student</dt><dd>{r.studentName}</dd>
           <dt>Reserved on</dt><dd>{formatTime(r.createdAtUtc)}</dd>
+          {r.pickupByUtc && (<><dt>Pick up by</dt><dd>{formatTime(r.pickupByUtc)} <span className="muted">(expires automatically after this)</span></dd></>)}
         </dl>
 
         {confirming ? (

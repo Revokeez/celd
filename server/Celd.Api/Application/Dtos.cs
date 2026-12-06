@@ -20,9 +20,11 @@ public sealed record ReservationDto(
     string StudentName,
     string Status,
     bool IsActive,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    DateTime? PickupByUtc);
 
-public sealed record HistoryEventDto(string EventType, string ResultingStatus, Guid ActorId, string ActorName, DateTime OccurredAtUtc);
+/// <summary>ActorId is null and ActorName is "System" for automatic changes (expiry).</summary>
+public sealed record HistoryEventDto(string EventType, string ResultingStatus, Guid? ActorId, string ActorName, DateTime OccurredAtUtc);
 
 public sealed record CurrentUserDto(Guid Id, string DisplayName, string Role);
 

@@ -11,7 +11,10 @@ namespace Celd.Api.Application;
 /// </summary>
 public sealed class HistoryOperations(CeldDbContext db)
 {
-    public void Record(Reservation reservation, string eventType, Guid actorId, DateTime occurredAtUtc)
+    public const string SystemActorName = "System";
+
+    /// <param name="actorId">The signed-in user who made the change, or null for an automatic change.</param>
+    public void Record(Reservation reservation, string eventType, Guid? actorId, DateTime occurredAtUtc)
     {
         db.HistoryEvents.Add(new HistoryEvent
         {
@@ -28,6 +31,7 @@ public sealed class HistoryOperations(CeldDbContext db)
         await db.HistoryEvents.AsNoTracking()
             .Where(h => h.ReservationId == reservationId)
             .OrderBy(h => h.OccurredAtUtc)
-            .Select(h => new HistoryEventDto(h.EventType, h.ResultingStatus.ToString(), h.ActorId, h.Actor!.DisplayName, h.OccurredAtUtc))
+            .Select(h => new HistoryEventDto(
+                h.EventType, h.ResultingStatus.ToString(), h.ActorId, h.Actor != null ? h.Actor.DisplayName : SystemActorName, h.OccurredAtUtc))
             .ToListAsync(ct);
 }

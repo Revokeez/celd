@@ -55,6 +55,14 @@ public static class ReservationTransitions
     public static string EventTypeFor(LifecycleAction action) =>
         Legal.First(t => t.Action == action).EventType;
 
+    /// <summary>
+    /// BR-RES-010 (SRS v1.2): the one system transition, Reserved → Expired, made by ReservationExpiryWorker
+    /// when the pickup window passes. No user action can cause it, so it is not in the role-based table above.
+    /// </summary>
+    public const string ExpiredEvent = "Expired";
+
+    public static bool CanExpire(ReservationStatus status) => status == ReservationStatus.Reserved;
+
     /// <summary>An Active Reservation is Reserved or CheckedOut (SRS §1.4).</summary>
     public static bool IsActive(ReservationStatus status) =>
         status is ReservationStatus.Reserved or ReservationStatus.CheckedOut;

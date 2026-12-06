@@ -29,13 +29,14 @@ export function MyReservationsPage({ user }: { user: CurrentUser | null }) {
       <div className="table-wrap">
         <table className="data">
           <caption className="sr-only">{title}</caption>
-          <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Reserved on</th></tr></thead>
+          <thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Reserved on</th><th scope="col">Pick up by</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
                 <td><ItemCell name={r.itemName} assetCode={r.assetCode} href={`#/reservations/${r.id}`} /></td>
                 <td><StatusBadge status={r.status} /></td>
                 <td className="nowrap">{formatTime(r.createdAtUtc)}</td>
+                <td className="nowrap">{r.pickupByUtc ? formatTime(r.pickupByUtc) : '—'}</td>
               </tr>
             ))}
           </tbody>

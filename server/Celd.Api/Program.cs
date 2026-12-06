@@ -70,6 +70,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HistoryOperations>();
 builder.Services.AddScoped<EquipmentService>();
 builder.Services.AddScoped<ReservationService>();
+
+// SRS v1.2 reservation rules (Day 7 R1/R2): cap, pickup window and cooldown, plus the expiry job.
+builder.Services.Configure<ReservationPolicyOptions>(builder.Configuration.GetSection("Reservations"));
+builder.Services.AddScoped<ReservationPolicy>();
+builder.Services.AddHostedService<ReservationExpiryWorker>();
 builder.Services.AddScoped<CentralApplicationService>();
 
 // ---- API Controllers ---------------------------------------------------------------------------

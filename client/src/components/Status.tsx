@@ -62,6 +62,7 @@ const statusLabel: Record<ReservationStatus, string> = {
   CheckedOut: '↗ Checked out',
   Cancelled: '✕ Cancelled',
   Returned: '✓ Returned',
+  Expired: '⌛ Expired',
 };
 
 export function StatusBadge({ status }: { status: ReservationStatus }) {
@@ -74,6 +75,7 @@ const eventLabel: Record<string, string> = {
   Cancelled: 'Cancelled',
   PickedUp: 'Picked up',
   Returned: 'Returned',
+  Expired: 'Expired (not picked up in time)',
 };
 export const describeEvent = (eventType: string) => eventLabel[eventType] ?? eventType;
 

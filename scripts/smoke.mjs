@@ -92,8 +92,8 @@ async function lifecycle() {
   const catalog = await visitor.get('/api/equipment?pageSize=100');
   check(catalog.status === 200 && catalog.json.totalCount >= 6, 'Visitor lists the catalog', `${catalog.json?.totalCount} items`);
   const available = catalog.json.items.filter((i) => i.isAvailable);
-  check(available.length >= 2, 'At least two items are available for the test', `${available.length} available`);
-  const [itemA, itemB] = available;
+  check(available.length >= 4, 'At least four items are available for the test', `${available.length} available`);
+  const [itemA, itemB, itemC, itemD] = available;
 
   const bad = await new Browser().login('student1', 'definitely-wrong');
   check(bad.status === 401 && bad.json?.errorCode === 'invalid_credentials', 'Wrong password is refused', `${bad.status} ${bad.json?.errorCode}`);
@@ -138,6 +138,16 @@ async function lifecycle() {
   // Leave a reservation in place to check persistence after the restart.
   const keep = await student.post('/api/reservations', { equipmentItemId: itemB.id });
   check(keep.status === 201, `Reserve ${itemB.assetCode} and keep it for the restart check`, `reservation ${keep.json?.id}`);
+  check(keep.json?.pickupByUtc != null, 'Reserved reservation shows its pickup deadline (BR-RES-010)', keep.json?.pickupByUtc);
+
+  // SRS v1.2 rules (Day 7 R1/R2).
+  const second = await student.post('/api/reservations', { equipmentItemId: itemC.id });
+  check(second.status === 201, `Second active reservation (${itemC.assetCode}) is allowed`);
+  const third = await student.post('/api/reservations', { equipmentItemId: itemD.id });
+  check(third.status === 409 && third.json?.errorCode === 'reservation_limit_reached', 'Third active reservation is refused (BR-RES-009, cap 2)', `${third.status} ${third.json?.errorCode}`);
+  check((await student.post(`/api/reservations/${second.json.id}/cancel`)).status === 200, `Cancel ${itemC.assetCode}`);
+  const cycle = await student.post('/api/reservations', { equipmentItemId: itemC.id });
+  check(cycle.status === 409 && cycle.json?.errorCode === 'cooldown_active', 'Re-reserving a just-cancelled item waits (BR-RES-011)', `${cycle.status} ${cycle.json?.errorCode}`);
 
   writeFileSync(statePath, JSON.stringify({ cookies: student.cookies, keptReservationId: keep.json.id, completedReservationId: id, commit: version.commit }, null, 2));
   console.log("\nSaved student1's cookies and reservation ids to a local state file for the after-restart check (not committed).");

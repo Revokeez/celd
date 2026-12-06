@@ -62,7 +62,7 @@ namespace Celd.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ActorId")
+                    b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("EventType")
@@ -207,8 +207,7 @@ namespace Celd.Api.Data.Migrations
                     b.HasOne("Celd.Api.Domain.User", "Actor")
                         .WithMany()
                         .HasForeignKey("ActorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Celd.Api.Domain.Reservation", null)
                         .WithMany("History")

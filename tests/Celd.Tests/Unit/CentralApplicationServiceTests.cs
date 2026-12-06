@@ -138,7 +138,7 @@ public sealed class CentralApplicationServiceTests : IDisposable
 
         var history = (await _h.LoadAsync(created.Id)).History.OrderBy(e => e.OccurredAtUtc).ToList();
         Assert.Equal(new[] { "Created", "PickedUp", "Returned" }, history.Select(e => e.EventType));
-        Assert.Equal(new[] { _h.Student1.Id, _h.Staff.Id, _h.Staff.Id }, history.Select(e => e.ActorId));
+        Assert.Equal(new Guid?[] { _h.Student1.Id, _h.Staff.Id, _h.Staff.Id }, history.Select(e => e.ActorId));
     }
 
     [Fact] // UT-RES-07 — BR-RES-006, AC-09

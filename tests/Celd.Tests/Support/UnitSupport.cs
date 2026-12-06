@@ -4,6 +4,7 @@ using Celd.Api.Data;
 using Celd.Api.Domain;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Celd.Tests.Support;
 
@@ -53,6 +54,9 @@ public sealed class ServiceHarness : IDisposable
 
     public FakeCurrentUser Current { get; } = new();
 
+    /// <summary>The SRS v1.2 rules (defaults: cap 2, 48 h pickup window, 10 min cooldown). Tests may change them.</summary>
+    public ReservationPolicyOptions Policy { get; } = new();
+
     public User Student1 { get; }
 
     public User Student2 { get; }
@@ -62,6 +66,19 @@ public sealed class ServiceHarness : IDisposable
     public EquipmentItem ItemA { get; }
 
     public EquipmentItem ItemB { get; }
+
+    /// <summary>A third item, created on first use so the catalog tests still see exactly two.</summary>
+    public EquipmentItem ItemC => _itemC ??= AddExtraItem("LAP-001", "13-inch Loaner Laptop", "Laptop");
+
+    private EquipmentItem? _itemC;
+
+    private EquipmentItem AddExtraItem(string code, string name, string category)
+    {
+        using var db = NewContext();
+        var item = AddItem(db, code, name, category);
+        db.SaveChanges();
+        return item;
+    }
 
     public CeldDbContext NewContext() =>
         new(new DbContextOptionsBuilder<CeldDbContext>().UseSqlite(_connection).Options);
@@ -76,8 +93,18 @@ public sealed class ServiceHarness : IDisposable
         var app = new CentralApplicationService(
             Current,
             new EquipmentService(db),
-            new ReservationService(db, new HistoryOperations(db), Clock));
+            NewReservationService(db));
         return await call(app);
+    }
+
+    public ReservationService NewReservationService(CeldDbContext db) =>
+        new(db, new HistoryOperations(db), new ReservationPolicy(db, Options.Create(Policy)), Clock);
+
+    /// <summary>Runs the expiry job once, as ReservationExpiryWorker would.</summary>
+    public async Task<int> RunExpiryAsync()
+    {
+        await using var db = NewContext();
+        return await NewReservationService(db).ExpireOverdueAsync(CancellationToken.None);
     }
 
     public async Task<Reservation> LoadAsync(Guid reservationId)

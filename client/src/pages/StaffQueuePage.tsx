@@ -3,7 +3,7 @@ import { api, describeError, NoResponseError } from '../api';
 import type { CurrentUser, Reservation } from '../types';
 import { Empty, ErrorMessage, ItemCell, Loading, Notice, StatusBadge, formatTime, useLoad } from '../components/Status';
 
-type FilterKey = 'action' | 'Reserved' | 'CheckedOut' | 'Cancelled' | 'Returned' | 'all';
+type FilterKey = 'action' | 'Reserved' | 'CheckedOut' | 'Cancelled' | 'Returned' | 'Expired' | 'all';
 
 const filters: { key: FilterKey; label: string; match: (r: Reservation) => boolean }[] = [
   { key: 'action', label: 'Needs action', match: (r) => r.isActive },
@@ -11,6 +11,7 @@ const filters: { key: FilterKey; label: string; match: (r: Reservation) => boole
   { key: 'CheckedOut', label: 'Awaiting return', match: (r) => r.status === 'CheckedOut' },
   { key: 'Returned', label: 'Returned', match: (r) => r.status === 'Returned' },
   { key: 'Cancelled', label: 'Cancelled', match: (r) => r.status === 'Cancelled' },
+  { key: 'Expired', label: 'Expired', match: (r) => r.status === 'Expired' },
   { key: 'all', label: 'All', match: () => true },
 ];
 
