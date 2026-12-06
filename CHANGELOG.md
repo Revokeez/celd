@@ -1,5 +1,31 @@
 # Changelog — CELD Group 2
 
+## Release verification, clean checkout and dependency fixes — 2026-12-06
+
+**Commits:** `9913e3e`, `abfe4c7`, `d6cb908` (tested revision), then documentation and evidence.
+**Tests:** 114 / 114 pass at `d6cb908` (68 unit + 46 integration on PostgreSQL 16, `docs/evidence/tests-d6cb908.trx`).
+No business behaviour changed.
+
+### Fixed
+
+- **`scripts/clean-checkout.sh` could delete the developer's database.** The clone is also named `celd`, so its `docker compose down -v` targeted the developer's `celd_celd-data` volume. The script now uses its own Compose project (`celd-clean-<sha>-<pid>`) and port (`DB_PORT`, default 55432), and frees port 5080 on exit. `docker-compose.yml` reads `DB_PORT` (default 5432, so nothing changes for normal use).
+- **Dependencies with known vulnerabilities.** Upgraded EF Core Design, DataProtection.EntityFrameworkCore, EF Core Sqlite and Mvc.Testing to 10.0.15, Npgsql EF Core to 10.0.4, Testcontainers.PostgreSql to 4.17.0, and Vite to 7.3.8 (exact version). `dotnet list package --vulnerable --include-transitive` and `npm audit` now report none. Lock files were regenerated.
+- The clean-checkout report no longer contains local paths (user name), because it is committed to a public repository.
+
+### Evidence (all at `d6cb908`)
+
+| File | Result |
+| --- | --- |
+| `docs/evidence/tests-d6cb908.trx` | 114 / 114 passed |
+| `docs/evidence/release-d6cb908.md` | Release image: SHA match, lifecycle with the v1.2 rules, session survives restart, performance (slowest 5.6 ms on 50 items / 103 historical reservations), backup/restore drill (103 / 273 / 1 rows) |
+| `docs/evidence/clean-checkout-d6cb908.md` | AC-13: fresh clone, README steps only, 114 tests, client build, 25 smoke checks. **Reproducible: yes** |
+
+### Documentation
+
+- `docs/rtm.md`: every result now cites `d6cb908`. AC-13 is Pass. New row OPS-8 (no known-vulnerable dependencies).
+- README status, `deployment.md` §4, `recovery.md` drill counts, risk register R4 evidence, and the acceptance procedure's performance note point to the `d6cb908` evidence.
+- Open items (rtm.md §3): AC-11 witnessed run, AC-14 GitHub run URLs, AC-15 hosted Render run, the approver name, and rotating the database password.
+
 ## SRS v1.2 reservation rules — 2026-12-06
 
 **Commit:** `d22442b` · **Why:** Day 7 risks R1 and R2, approved by the stakeholder on 2026-12-06.

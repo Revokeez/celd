@@ -1,7 +1,7 @@
 # Day 7 production risk register — Group 2 (Profile B)
 
 **Baseline:** CELD SRS v1.1.1, changed to **v1.2** by the approved rules in §3 · **Revisions:** findings at `10637ab`, R1/R2 mitigations at `d22442b` · **Date:** 2026-12-06
-**Evidence:** [tests-10637ab.trx](evidence/tests-10637ab.trx) (95/95, findings) · [tests-d22442b.trx](evidence/tests-d22442b.trx) (114/114, mitigations) · [release-10637ab.md](evidence/release-10637ab.md)
+**Evidence:** [tests-10637ab.trx](evidence/tests-10637ab.trx) (95/95, findings) · [tests-d22442b.trx](evidence/tests-d22442b.trx) (114/114, mitigations) · [release-d6cb908.md](evidence/release-d6cb908.md) (release verification of the current revision `d6cb908`)
 
 **Rule followed:** a mitigation that changes a business requirement (who may reserve what, when, and how often) was **proposed, not implemented**, until the stakeholder approved it. The approval for R1 and R2 was given on 2026-12-06 (§3), and only then was the code written (`d22442b`). Mitigations that change no business rule (rate limiting, migrations, backups, guardrails) are implemented and verified.
 
@@ -107,7 +107,7 @@ The stakeholder chose 48 hours and 10 minutes, instead of the 24 hours and 15 mi
 - IT-OPS-03: all migrations are applied and the model matches them.
 - IT-OPS-04: a legacy EnsureCreated database is upgraded in place and its existing data survives.
 - IT-OPS-01 and IT-OPS-02: the session survives a restart, and the negative control shows the sign-out that happens without stored keys.
-- [release-10637ab.md](evidence/release-10637ab.md) §6: backup, simulated loss of all rows, restore, and identical row counts (102 reservations, 271 history events, 1 key).
+- [release-d6cb908.md](evidence/release-d6cb908.md) §6: backup, simulated loss of all rows, restore, and identical row counts (103 reservations, 273 history events, 1 key).
 
 **Residual risk:** the drill runs against the local production-like stack and in CI. On Render, the managed PostgreSQL's own backups depend on the plan (free databases have none). The `pg_dump` procedure in recovery.md must be run on a schedule by a team member.
 
@@ -115,7 +115,7 @@ The stakeholder chose 48 hours and 10 minutes, instead of the 24 hours and 15 mi
 
 **Finding.** Profile B funnels every use case through one class. Disadvantages D1-D7 are in [ADR-005](adr/ADR-005-central-service-growth-guardrails.md). Without a check, the R1/R2 mitigations would most likely be added to that class.
 **Mitigation:** the ADR-005 rules (orchestration only, at most 4 dependencies, at most 15 public methods, controllers only through the central service, no cycles), a defined home for new logic, and a split plan.
-**Verification (executed):** `ArchitectureGuardrailTests` AG-01 to AG-05 pass at `10637ab`, and they run in the CI unit tier. Example: adding a `CeldDbContext` parameter to the central service fails AG-01.
+**Verification (executed):** `ArchitectureGuardrailTests` AG-01 to AG-05 pass at `10637ab` and again at `d6cb908`, and they run in the CI unit tier. Example: adding a `CeldDbContext` parameter to the central service fails AG-01.
 **First real test of the guardrails (`d22442b`):** the R1/R2 rules went into a new `ReservationPolicy` class used by `ReservationService`. The central service gained no methods and no dependencies, and AG-01 to AG-05 still pass.
 
 ## 3. Stakeholder approval (R1, R2) — SRS v1.2

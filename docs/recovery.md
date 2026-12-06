@@ -22,7 +22,7 @@ docker run --rm -e PGURL="<external connection URL>" postgres:16-alpine \
 **When:** before every deploy that contains a migration, and at least weekly. Free Render databases have no automatic backups.
 **Protect backups like the database:** they contain password hashes and the Data Protection keys (ADR-004).
 
-*Tested:* every run of `scripts/verify-release.sh`. See [release-10637ab.md](evidence/release-10637ab.md) §6.
+*Tested:* every run of `scripts/verify-release.sh`. Latest: [release-d6cb908.md](evidence/release-d6cb908.md) §6.
 
 ## 2. Restore
 
@@ -43,7 +43,7 @@ docker run --rm -i -e PGURL="<external connection URL>" postgres:16-alpine \
 
 Then resume the service and run the smoke check ([deployment.md](deployment.md) §3).
 
-*Tested (drill):* [release-10637ab.md](evidence/release-10637ab.md) §6. Steps: back up (102 reservations, 271 history events, 1 key), delete every row in every table to simulate data loss, restore, then compare. All counts matched, both migrations were recorded, and `/healthz` returned Healthy. Because the keys are restored too, sessions from before the backup still work.
+*Tested (drill):* [release-d6cb908.md](evidence/release-d6cb908.md) §6. Steps: back up (103 reservations, 273 history events, 1 key), delete every row in every table to simulate data loss, restore, then compare. All counts matched, all three migrations were recorded, and `/healthz` returned Healthy. Because the keys are restored too, sessions from before the backup still work.
 
 ## 3. Roll back a bad release
 

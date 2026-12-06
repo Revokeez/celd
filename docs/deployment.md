@@ -37,7 +37,7 @@ Environment variables (set in the Render dashboard, never in the repo):
 
 ### First deploy of this release onto the existing database
 
-The existing Render database was created with `EnsureCreated`. At startup the app detects this, baselines `InitialCreate`, and applies `AddDataProtectionKeys`. The log line reads: *"Database was created without migrations. Baselining it…"*. Existing data is kept (test IT-OPS-04). **Take a backup first** ([recovery.md](recovery.md) §1).
+The existing Render database was created with `EnsureCreated`. At startup the app detects this, baselines `InitialCreate`, and applies `AddDataProtectionKeys` and `SystemActorForExpiry`. The log line reads: *"Database was created without migrations. Baselining it…"*. Existing data is kept (test IT-OPS-04). **Take a backup first** ([recovery.md](recovery.md) §1).
 
 ## 3. Verifying a release (run after every deploy)
 
@@ -61,6 +61,7 @@ Note: the smoke test creates two real reservations (one Returned, one Cancelled)
 
 | Evidence | Where | Status |
 | --- | --- | --- |
-| Release image verified end to end on the production-like stack | [evidence/release-10637ab.md](evidence/release-10637ab.md) | **Executed** 2026-12-06 at `10637ab` |
+| Release image verified end to end on the production-like stack, including the SRS v1.2 rules | [evidence/release-d6cb908.md](evidence/release-d6cb908.md) | **Executed** 2026-12-06 at `d6cb908` (earlier run: [release-10637ab.md](evidence/release-10637ab.md)) |
+| Fresh clone reproduces build, tests and a running app from the README alone | [evidence/clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md) | **Executed** 2026-12-06 at `d6cb908` |
 | Same verification in CI on every push | CI job `release` (artifact `release-verification-<sha>`) | Runs once this branch is pushed |
 | Hosted Render deployment at the release SHA | `docs/evidence/hosted-<sha>.md` | **Not yet executed.** Needs the Render URL, the deploy and the team's passwords (section 3) |

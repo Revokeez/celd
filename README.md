@@ -12,9 +12,10 @@ an Equipment Service and a Reservation Service, with service-unit tests as the m
 | Tests | xUnit, SQLite in-memory (service-unit), Testcontainers PostgreSQL (integration) | `tests/Celd.Tests/` |
 | DB mechanism probe | Plain SQL against a throwaway PostgreSQL | `db-probe/` |
 
-> **Status (Day 7, 2026-12-06, revision `d22442b`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
+> **Status (Day 7, 2026-12-06, revision `d6cb908`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
 > (cap of 2, 48-hour pickup window, 10-minute cooldown). **114 / 114 tests pass** (68 unit + 46 integration on PostgreSQL 16).
-> The release image was last verified end to end on the production-like stack at `10637ab`.
+> At `d6cb908` the release image was verified end to end on the production-like stack, a fresh clone reproduced the build,
+> tests and running app from this README alone, and no dependency has a known vulnerability.
 > Traceability with executed results: [docs/rtm.md](docs/rtm.md). Day 7 risks: [docs/day7-risk-register.md](docs/day7-risk-register.md).
 > Items still open are listed in [docs/rtm.md §3](docs/rtm.md#3-still-open).
 
@@ -182,7 +183,7 @@ To keep evidence (NFR-TEST-001), save the results file with the commit it ran on
 dotnet test tests/Celd.Tests --logger "trx;LogFileName=tests-$(git rev-parse --short HEAD).trx" --results-directory docs/evidence
 ```
 
-| Folder | Tier | Count @ `d22442b` |
+| Folder | Tier | Count @ `d6cb908` |
 | --- | --- | --- |
 | `Unit/` | Service-unit on SQLite, transition table, SRS v1.2 rules (`ReservationPolicyTests`), architecture guardrails | 68 |
 | `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, SRS v1.2 rules incl. a parallel race for the cap (`ReservationRulesTests`) | 46 |
@@ -237,7 +238,7 @@ There is no DELETE endpoint (BR-RES-008).
 
 ## 9. Known limitations (Day 7)
 
-- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), scripted clean-checkout run (AC-13), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), release verification at `d22442b`.
+- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), the approver name, and rotating the database password that is still in Git history.
 - Expiry runs every 5 minutes, so a reservation can stay Reserved for up to 5 minutes after its pickup deadline (BR-RES-010).
 - There is no staff override for the reservation cap (stakeholder question Q2 was settled as "not in the first version").
 - Migrations run at application startup. Fine for one instance; with several, run them as a separate deploy step (ADR-004).

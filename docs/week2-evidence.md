@@ -1,7 +1,7 @@
 # Week 2 evidence, trace and findings — Group 2 (Profile B)
 
 > **Historical (Week 2).** Kept as it was written. Current executed results, per requirement and revision, are in
-> [rtm.md](rtm.md) (95/95 at `10637ab`). Findings F6 and F7 are resolved by ADR-004, and F3 is addressed by ADR-005.
+> [rtm.md](rtm.md) (114/114 at `d6cb908`). Findings F6 and F7 are resolved by ADR-004, and F3 is addressed by ADR-005.
 
 **Prepared:** 2026-11-06 · **Baseline:** CELD SRS v1.1.1 · **Architecture:** ADR-001 (unchanged), ADR-002 (new)
 
