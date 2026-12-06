@@ -16,7 +16,7 @@ SHORT="$(git -C "$HERE" rev-parse --short HEAD)"
 WORK="$(mktemp -d)"
 # Own Compose project and port: the clone is also named "celd", and without this its `down -v` would
 # delete the developer's local database volume (celd_celd-data).
-export COMPOSE_PROJECT_NAME="celd-clean-$SHORT-$"
+export COMPOSE_PROJECT_NAME="celd-clean-$SHORT-$$"
 export DB_PORT="${DB_PORT:-55432}"
 REPORT="$HERE/docs/evidence/clean-checkout-$SHORT.md"
 API_LOG="$WORK/api.log"
