@@ -14,6 +14,10 @@ SOURCE="${1:-$HERE}"
 SHA="$(git -C "$HERE" rev-parse HEAD)"
 SHORT="$(git -C "$HERE" rev-parse --short HEAD)"
 WORK="$(mktemp -d)"
+# Own Compose project and port: the clone is also named "celd", and without this its `down -v` would
+# delete the developer's local database volume (celd_celd-data).
+export COMPOSE_PROJECT_NAME="celd-clean-$SHORT-$"
+export DB_PORT="${DB_PORT:-55432}"
 REPORT="$HERE/docs/evidence/clean-checkout-$SHORT.md"
 API_LOG="$WORK/api.log"
 step() { printf '\n### %s\n\n```text\n' "$1" >> "$REPORT"; }
@@ -22,6 +26,12 @@ run() { echo "\$ $*" >> "$REPORT"; "$@" 2>&1 | { grep -v -E 'NU1900|^\s*$' || tr
 
 cleanup() {
   [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null || true
+  # `dotnet run` starts the app as a child process; make sure nothing is left listening on 5080.
+  if command -v taskkill >/dev/null 2>&1; then
+    for pid in $(netstat -ano 2>/dev/null | awk '/:5080 .*LISTENING/ {print $NF}' | sort -u); do taskkill //PID "$pid" //F >/dev/null 2>&1 || true; done
+  elif command -v fuser >/dev/null 2>&1; then
+    fuser -k 5080/tcp >/dev/null 2>&1 || true
+  fi
   (cd "$WORK/celd" 2>/dev/null && docker compose down -v >/dev/null 2>&1) || true
 }
 trap cleanup EXIT
@@ -60,7 +70,8 @@ done
 set -a; . ./.env; set +a
 echo "\$ cp .env.example .env   (values replaced with random ones; not shown)" >> "$REPORT"
 run docker compose up -d --wait
-export ConnectionStrings__Celd="Host=localhost;Port=5432;Database=celd;Username=celd;Password=$POSTGRES_PASSWORD"
+echo "(Compose project $COMPOSE_PROJECT_NAME, database on port $DB_PORT)" >> "$REPORT"
+export ConnectionStrings__Celd="Host=localhost;Port=$DB_PORT;Database=celd;Username=celd;Password=$POSTGRES_PASSWORD"
 export Seed__Users__0__Password="$SEED_STUDENT1_PASSWORD" Seed__Users__1__Password="$SEED_STUDENT2_PASSWORD" Seed__Users__2__Password="$SEED_STAFF1_PASSWORD"
 endstep
 

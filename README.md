@@ -37,6 +37,8 @@ No Docker? Point both at any PostgreSQL 16 server instead (see section 3 and sec
 docker compose up -d          # PostgreSQL 16 on localhost:5432, data kept in a named volume
 ```
 
+Port 5432 already in use? Set `DB_PORT` (for example `DB_PORT=55432 docker compose up -d`) and use that port in the connection string.
+
 The compose file reads `POSTGRES_PASSWORD` from your shell or a local `.env` file (git-ignored).
 Copy [.env.example](.env.example) and replace every value. Example:
 

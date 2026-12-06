@@ -7,7 +7,7 @@ services:
       POSTGRES_DB: celd
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env - see README section 2}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"   # DB_PORT lets a second copy (scripts/clean-checkout.sh) run alongside
     volumes:
       - celd-data:/var/lib/postgresql/data
     healthcheck:
