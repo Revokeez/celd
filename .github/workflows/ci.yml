@@ -1,4 +1,6 @@
-# Early CI draft (full NFR-CI-001 work is Week 4). NOT YET RUN.
+# NFR-CI-001 quality gates. Every push to main and every pull request must pass all three jobs.
+# Branch protection on main should require them before merging, and Render should auto-deploy only after
+# they pass (docs/deployment.md). Failure-detection evidence (AC-14): docs/ci-quality-gates.md.
 name: ci
 
 on:
@@ -50,3 +52,25 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  # Builds the release image from this commit and verifies it end to end on the production-like stack:
+  # deployed lifecycle, exact SHA, restart continuity, persistence, performance dataset, backup/restore.
+  release:
+    needs: [server, client]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Throwaway secrets for this run only
+        run: |
+          for k in POSTGRES_PASSWORD SEED_STUDENT1_PASSWORD SEED_STUDENT2_PASSWORD SEED_STAFF1_PASSWORD; do
+            echo "$k=$(openssl rand -hex 16)" >> .env
+          done
+      - run: scripts/verify-release.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-verification-${{ github.sha }}
+          path: docs/evidence/release-*.md

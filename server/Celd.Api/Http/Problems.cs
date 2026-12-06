@@ -49,6 +49,7 @@ public static class Problems
         ErrorKind.Forbidden => StatusCodes.Status403Forbidden,
         ErrorKind.NotFound => StatusCodes.Status404NotFound,
         ErrorKind.Conflict => StatusCodes.Status409Conflict,
+        ErrorKind.RateLimited => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status500InternalServerError,
     };
 
@@ -59,6 +60,7 @@ public static class Problems
         ErrorKind.Forbidden => "Not permitted.",
         ErrorKind.NotFound => "Not found.",
         ErrorKind.Conflict => "The request conflicts with the current state.",
+        ErrorKind.RateLimited => "Too many requests.",
         _ => "Unexpected error.",
     };
 }

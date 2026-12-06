@@ -104,7 +104,9 @@ public sealed class InjectBeforeSaveInterceptor(string connectionString) : SaveC
     }
 }
 
-public sealed class CeldApiFactory(string connectionString) : WebApplicationFactory<Program>
+/// <param name="overrides">Extra configuration for one test, applied last (for example tight rate limits).</param>
+public sealed class CeldApiFactory(string connectionString, IReadOnlyDictionary<string, string?>? overrides = null)
+    : WebApplicationFactory<Program>
 {
     public InjectBeforeSaveInterceptor Interceptor { get; } = new(connectionString);
 
@@ -127,7 +129,17 @@ public sealed class CeldApiFactory(string connectionString) : WebApplicationFact
             ["Seed:Users:2:DisplayName"] = "Desk Staff",
             ["Seed:Users:2:Role"] = "Staff",
             ["Seed:Users:2:Password"] = TestUsers.Password,
+
+            // Every test signs in from the same in-memory "IP", so the production limits would trip.
+            // RateLimitingTests sets tight limits explicitly.
+            ["RateLimiting:Login:PermitLimit"] = "10000",
+            ["RateLimiting:Api:PermitLimit"] = "100000",
         }));
+        if (overrides is not null)
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(overrides));
+        }
+
         builder.ConfigureTestServices(services => services.AddSingleton<IInterceptor>(Interceptor));
     }
 }

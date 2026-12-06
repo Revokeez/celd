@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Celd.Api.Controllers;
 
@@ -28,6 +29,7 @@ public sealed class AuthController(AuthService auth, IAntiforgery antiforgery) :
 
     [HttpPost("login")]
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimits.LoginPolicy)] // Day 7 R3: password guessing is throttled per client IP.
     public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
     {
         var principal = await auth.SignInAsync(request.UserName, request.Password, ct);

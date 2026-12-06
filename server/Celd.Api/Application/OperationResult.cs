@@ -1,6 +1,9 @@
 namespace Celd.Api.Application;
 
-/// <summary>The five error categories FR-ERR-001 requires the API to distinguish.</summary>
+/// <summary>
+/// The five error categories FR-ERR-001 requires the API to distinguish, plus RateLimited (429), added
+/// for the Day 7 authentication-abuse mitigation (docs/day7-risk-register.md, R3).
+/// </summary>
 public enum ErrorKind
 {
     Validation,
@@ -8,6 +11,7 @@ public enum ErrorKind
     Forbidden,
     NotFound,
     Conflict,
+    RateLimited,
 }
 
 public sealed record OperationError(ErrorKind Kind, string Code, string Message)
@@ -21,6 +25,9 @@ public sealed record OperationError(ErrorKind Kind, string Code, string Message)
     public static OperationError NotFound(string code, string message) => new(ErrorKind.NotFound, code, message);
 
     public static OperationError Conflict(string code, string message) => new(ErrorKind.Conflict, code, message);
+
+    public static OperationError RateLimited() =>
+        new(ErrorKind.RateLimited, "rate_limited", "Too many requests. Wait a minute and try again.");
 }
 
 public sealed class OperationResult<T>

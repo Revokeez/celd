@@ -18,3 +18,7 @@ client/dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Local verification output
+backups/
+smoke-state.json

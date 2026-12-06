@@ -1,10 +1,11 @@
 using Celd.Api.Domain;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Celd.Api.Data;
 
-public sealed class CeldDbContext(DbContextOptions<CeldDbContext> options) : DbContext(options)
+public sealed class CeldDbContext(DbContextOptions<CeldDbContext> options) : DbContext(options), IDataProtectionKeyContext
 {
     /// <summary>
     /// BR-RES-002. The database, not application code, guarantees at most one active reservation per item.
@@ -23,6 +24,12 @@ public sealed class CeldDbContext(DbContextOptions<CeldDbContext> options) : DbC
     public DbSet<Reservation> Reservations => Set<Reservation>();
 
     public DbSet<HistoryEvent> HistoryEvents => Set<HistoryEvent>();
+
+    /// <summary>
+    /// ASP.NET Core Data Protection keys (ADR-004). They encrypt the session and CSRF cookies. Storing them
+    /// in the database means a restart or redeploy keeps everyone signed in, and every instance shares them.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)
     {

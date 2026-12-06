@@ -1,0 +1,47 @@
+# Production-like stack: the release container (Dockerfile) plus PostgreSQL 16 with a persistent volume.
+# Used to verify a release end to end on any machine with Docker (scripts/verify-release.sh) and as the
+# reference configuration for the hosted deployment (docs/deployment.md). Same image, same settings.
+#
+#   GIT_SHA=$(git rev-parse HEAD) docker compose -f docker-compose.prod.yml up -d --build
+#
+# Secrets come from a git-ignored .env file (see .env.example). Nothing secret is committed.
+name: celd-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: celd
+      POSTGRES_DB: celd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - celd-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U celd -d celd"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-unknown}
+    image: celd:${GIT_SHA:-unknown}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Celd: Host=db;Port=5432;Database=celd;Username=celd;Password=${POSTGRES_PASSWORD}
+      # Seed accounts only on first start; passwords never live in the image or the repo.
+      Seed__Enabled: "true"
+      Seed__PerformanceData: ${SEED_PERFORMANCE_DATA:-false}
+      Seed__Users__0__Password: ${SEED_STUDENT1_PASSWORD:?Set SEED_STUDENT1_PASSWORD in .env}
+      Seed__Users__1__Password: ${SEED_STUDENT2_PASSWORD:?Set SEED_STUDENT2_PASSWORD in .env}
+      Seed__Users__2__Password: ${SEED_STAFF1_PASSWORD:?Set SEED_STAFF1_PASSWORD in .env}
+      AllowedHosts: ${ALLOWED_HOSTS:-localhost}
+    ports:
+      - "8080:10000"
+
+volumes:
+  celd-prod-data:

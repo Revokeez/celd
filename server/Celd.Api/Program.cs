@@ -9,20 +9,28 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.AspNetCore.DataProtection;
-using System.IO;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
-var dataProtection = builder.Services.AddDataProtection()
-    .SetApplicationName("CELD");
 
-var dataProtectionKeysPath =
-    builder.Configuration["DataProtection:KeysPath"];
+// ---- Data Protection keys (ADR-004) ------------------------------------------------------------
+// The keys encrypt the session and CSRF cookies. Kept in the database by default, so a restart or a
+// redeploy does not sign everyone out, and every instance shares them. DataProtection:KeysPath can point
+// them at a persistent disk instead.
+// Chosen when the key ring is first needed, so every configuration source (including test hosts) applies.
+builder.Services.AddDataProtection().SetApplicationName("CELD");
+builder.Services.AddOptions<KeyManagementOptions>()
+    .Configure<IServiceProvider, IConfiguration, ILoggerFactory>((options, services, config, loggers) =>
+    {
+        var keysPath = config["DataProtection:KeysPath"];
+        options.XmlRepository = string.IsNullOrWhiteSpace(keysPath)
+            ? new EntityFrameworkCoreXmlRepository<CeldDbContext>(services, loggers)
+            : new FileSystemXmlRepository(new DirectoryInfo(keysPath), loggers);
+    });
 
-if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
-{
-    dataProtection.PersistKeysToFileSystem(
-        new DirectoryInfo(dataProtectionKeysPath));
-}
 var cookieSecurity = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 
 // ---- Entity Framework Core + relational database -------------------------------------------
@@ -95,7 +103,29 @@ builder.Services.AddProblemDetails(options =>
         }
     });
 
+// ---- Operations: rate limits, health, build identity, reverse proxy -----------------------------
+builder.Services.AddCeldRateLimits(builder.Configuration);
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.AddSingleton(sp => BuildInfo.From(builder.Configuration, builder.Environment));
+
+// Hosts such as Render end TLS at their proxy and forward plain HTTP. Trusting X-Forwarded-For/-Proto
+// gives the real client IP (for rate limits) and scheme (for HTTPS redirection and HSTS).
+// ForwardLimit = 1 reads only the entry the nearest proxy added, which a client cannot forge.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    app.UseForwardedHeaders();
+}
+
 
 app.UseExceptionHandler();
 
@@ -105,22 +135,30 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// The built React client (Dockerfile copies client/dist into wwwroot). Same origin as the API, so the
+// SameSite=Strict cookies and the no-CORS design still hold in production.
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 
-// Serve the React frontend.
-app.UseDefaultFiles();
-app.UseStaticFiles();
-// Send unknown frontend routes to React.
+app.MapHealthChecks("/healthz").DisableRateLimiting();
+app.MapGet("/api/version", (BuildInfo build) => build).DisableRateLimiting();
+
+// Unknown /api paths stay a problem+json 404; any other unknown path is a client route.
+app.Map("/api/{**rest}", (HttpContext http) =>
+    Problems.WriteAsync(http, OperationError.NotFound("not_found", "No such API endpoint.")));
 app.MapFallbackToFile("index.html");
 
-// ---- Database creation and seed (SRS §2.3) ------------------------------------------------------
-// Known limitation: EnsureCreated, not migrations. See docs/adr/ADR-002 and README "Known limitations".
+// ---- Database schema (EF Core migrations, ADR-004) and seed (SRS §2.3) --------------------------
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<CeldDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    await DatabaseMigrator.MigrateAsync(db, scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Migrations"));
 
     if (app.Configuration.GetValue<bool>("Seed:Enabled"))
     {
