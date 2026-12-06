@@ -42,6 +42,7 @@ class Browser {
       headers.RequestVerificationToken = this.csrf ?? '';
     }
     const res = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : method === 'POST' ? '{}' : undefined, redirect: 'manual' });
+    this.setCookieHeaders = (this.setCookieHeaders ?? []).concat(res.headers.getSetCookie());
     for (const c of res.headers.getSetCookie()) {
       const [pair, ...attrs] = c.split(';');
       const [name, value] = pair.split('=');
@@ -99,6 +100,10 @@ async function lifecycle() {
 
   const student = new Browser();
   check((await student.login('student1', password('SEED_STUDENT1_PASSWORD'))).status === 200, 'student1 signs in');
+  const session = student.setCookieHeaders.find((c) => c.startsWith('celd.session='));
+  const attrs = (session ?? '').split(';').slice(1).map((a) => a.trim().toLowerCase()).filter((a) => !a.startsWith('expires'));
+  const required = ['httponly', 'samesite=strict', ...(args['expect-env'] === 'Production' ? ['secure'] : [])];
+  check(required.every((r) => attrs.includes(r)), 'Session cookie attributes', `celd.session: ${attrs.join('; ')}`);
   const staff = new Browser();
   check((await staff.login('staff1', password('SEED_STAFF1_PASSWORD'))).status === 200, 'staff1 signs in');
   const other = new Browser();

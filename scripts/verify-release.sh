@@ -68,8 +68,8 @@ section "## 2. Production configuration (values of secrets masked)"
   docker inspect "$($COMPOSE ps -q app)" --format '{{range .Config.Env}}{{println .}}{{end}}' \
     | grep -E '^(ASPNETCORE_|ConnectionStrings__|Seed__|Build__|AllowedHosts|DataProtection)' \
     | sed -E 's/(Password=)[^;]*/\1*****/; s/^(Seed__Users__[0-9]+__Password=).*/\1*****/' | sort
-  echo "\$ curl -sI $URL/api/auth/csrf | grep -i set-cookie   # Secure flag set in Production"
-  curl -sI "$URL/api/auth/csrf" | grep -i '^set-cookie' | sed -E 's/=[^;]+;/=<value>;/'
+  echo "\$ curl -s -D - -o /dev/null $URL/api/auth/csrf | grep -i set-cookie   # CSRF cookie; the session cookie's Secure flag is checked in section 3"
+  curl -s -D - -o /dev/null "$URL/api/auth/csrf" | { grep -i "^set-cookie" || true; } | sed -E "s/=[^;]+;/=<value>;/"
   echo "\$ curl -s $URL/api/does-not-exist   # no stack traces, problem+json"
   curl -s "$URL/api/does-not-exist"; echo
   echo '```'
