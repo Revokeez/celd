@@ -65,6 +65,18 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+// The CSRF cookie gets the same protection as the session cookie. By default ASP.NET marks it Secure only
+// when the request arrived over HTTPS, which behind a TLS-terminating proxy it may not have.
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = cookieSecurity;
+});
+
+// Do not announce the web server software ("Server: Kestrel").
+builder.WebHost.ConfigureKestrel(options => options.AddServerHeader = false);
+
 // ---- Central Application Service and domain services ----------------------------------------
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<HistoryOperations>();
@@ -126,6 +138,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
+// First, so every response carries the headers, including errors and static files (docs/security-headers.md).
+// HSTS outside Development only: it would pin http://localhost to HTTPS in a developer's browser.
+app.UseCeldSecurityHeaders(sendHsts: !app.Environment.IsDevelopment());
+
 if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
 {
     app.UseForwardedHeaders();
@@ -133,11 +149,6 @@ if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
 
 
 app.UseExceptionHandler();
-
-if (!app.Environment.IsDevelopment())
-{
-    app.UseHsts();
-}
 
 app.UseHttpsRedirection();
 

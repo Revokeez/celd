@@ -149,8 +149,37 @@ async function lifecycle() {
   const cycle = await student.post('/api/reservations', { equipmentItemId: itemC.id });
   check(cycle.status === 409 && cycle.json?.errorCode === 'cooldown_active', 'Re-reserving a just-cancelled item waits (BR-RES-011)', `${cycle.status} ${cycle.json?.errorCode}`);
 
+  // Browser security headers (docs/security-headers.md) on the client page and on an API error.
+  await securityHeaderChecks();
+
   writeFileSync(statePath, JSON.stringify({ cookies: student.cookies, keptReservationId: keep.json.id, completedReservationId: id, commit: version.commit }, null, 2));
   console.log("\nSaved student1's cookies and reservation ids to a local state file for the after-restart check (not committed).");
+}
+
+async function securityHeaderChecks() {
+  const expected = {
+    'content-security-policy': (v) => /default-src 'none'/.test(v) && /script-src 'self'/.test(v) && /frame-ancestors 'none'/.test(v),
+    'x-content-type-options': (v) => v === 'nosniff',
+    'x-frame-options': (v) => v === 'DENY',
+    'referrer-policy': (v) => v === 'no-referrer',
+    'cross-origin-opener-policy': (v) => v === 'same-origin',
+    'cross-origin-embedder-policy': (v) => v === 'require-corp',
+    'cross-origin-resource-policy': (v) => v === 'same-origin',
+    // HSTS is sent outside Development only.
+    ...(args['expect-env'] && args['expect-env'] !== 'Development'
+      ? { 'strict-transport-security': (v) => /max-age=(\d+)/.test(v) && Number(v.match(/max-age=(\d+)/)[1]) >= 15768000 }
+      : {}),
+  };
+  for (const path of ['/', '/api/no-such-endpoint']) {
+    const res = await fetch(base + path, { redirect: 'manual' });
+    const missing = Object.entries(expected).filter(([h, test]) => !test(res.headers.get(h) ?? '')).map(([h]) => h);
+    check(missing.length === 0, `Security headers on GET ${path}`,
+      missing.length ? `missing or wrong: ${missing.join(', ')}` : `${Object.keys(expected).length} headers correct (status ${res.status})`);
+  }
+  const api = await fetch(base + '/api/equipment', { redirect: 'manual' });
+  // A hosting proxy may add its own Server header; the app itself must not announce Kestrel.
+  check(/no-store/.test(api.headers.get('cache-control') ?? '') && !/kestrel/i.test(api.headers.get('server') ?? ''),
+    'API responses are not cacheable and do not name the app server', `cache-control: ${api.headers.get('cache-control')}; server: ${api.headers.get('server') ?? '(none)'}`);
 }
 
 async function afterRestart() {
