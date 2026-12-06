@@ -12,10 +12,10 @@ an Equipment Service and a Reservation Service, with service-unit tests as the m
 | Tests | xUnit, SQLite in-memory (service-unit), Testcontainers PostgreSQL (integration) | `tests/Celd.Tests/` |
 | DB mechanism probe | Plain SQL against a throwaway PostgreSQL | `db-probe/` |
 
-> **Status (Day 7, 2026-12-06, revision `d6cb908`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
-> (cap of 2, 48-hour pickup window, 10-minute cooldown). **114 / 114 tests pass** (68 unit + 46 integration on PostgreSQL 16).
-> At `d6cb908` the release image was verified end to end on the production-like stack, a fresh clone reproduced the build,
-> tests and running app from this README alone, and no dependency has a known vulnerability.
+> **Status (Day 7, 2026-12-06, revision `dd24556`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
+> (cap of 2, 48-hour pickup window, 10-minute cooldown), and browser security headers (CSP, HSTS and others: [docs/security-headers.md](docs/security-headers.md)).
+> **120 / 120 tests pass** (68 unit + 52 integration on PostgreSQL 16), and the release image passed end-to-end verification at `dd24556`.
+> At `d6cb908` a fresh clone reproduced the build, tests and running app from this README alone, and no dependency has a known vulnerability.
 > Traceability with executed results: [docs/rtm.md](docs/rtm.md). Day 7 risks: [docs/day7-risk-register.md](docs/day7-risk-register.md).
 > Items still open are listed in [docs/rtm.md §3](docs/rtm.md#3-still-open).
 
@@ -183,10 +183,10 @@ To keep evidence (NFR-TEST-001), save the results file with the commit it ran on
 dotnet test tests/Celd.Tests --logger "trx;LogFileName=tests-$(git rev-parse --short HEAD).trx" --results-directory docs/evidence
 ```
 
-| Folder | Tier | Count @ `d6cb908` |
+| Folder | Tier | Count @ `dd24556` |
 | --- | --- | --- |
 | `Unit/` | Service-unit on SQLite, transition table, SRS v1.2 rules (`ReservationPolicyTests`), architecture guardrails | 68 |
-| `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, SRS v1.2 rules incl. a parallel race for the cap (`ReservationRulesTests`) | 46 |
+| `Integration/` | Real API in memory + PostgreSQL 16: AC-04, AC-10, hardening (`ProductionReadinessTests`), performance gate, SRS v1.2 rules incl. a parallel race for the cap (`ReservationRulesTests`), browser security headers (`SecurityHeadersTests`) | 52 |
 
 Adding a schema change: `dotnet ef migrations add <Name> --project server/Celd.Api --output-dir Data/Migrations` (needs `dotnet tool install -g dotnet-ef`). Test IT-OPS-03 fails if you forget.
 
@@ -238,7 +238,7 @@ There is no DELETE endpoint (BR-RES-008).
 
 ## 9. Known limitations (Day 7)
 
-- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15), the approver name, and rotating the database password that is still in Git history.
+- **Open items with owners** are tracked in [docs/rtm.md §3](docs/rtm.md#3-still-open): witnessed manual procedure (AC-11), CI run URLs for the defect demo (AC-14), hosted Render verification (AC-15) and an Observatory rescan after deploy, the approver name, and rotating the database password that is still in Git history.
 - Expiry runs every 5 minutes, so a reservation can stay Reserved for up to 5 minutes after its pickup deadline (BR-RES-010).
 - There is no staff override for the reservation cap (stakeholder question Q2 was settled as "not in the first version").
 - Migrations run at application startup. Fine for one instance; with several, run them as a separate deploy step (ADR-004).

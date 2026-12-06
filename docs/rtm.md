@@ -1,18 +1,20 @@
 # Requirements traceability matrix (AC-12)
 
 **Baseline:** CELD SRS v1.2 (v1.1.1 plus the approved rules BR-RES-009 to BR-RES-011, [day7-risk-register.md §3](day7-risk-register.md#3-stakeholder-approval-r1-r2--srs-v12))
-**Tested revision:** `d6cb908f5397705cb10e82c7b662b9035e82960d`. All three evidence runs below ran at this commit. **Updated:** 2026-12-06
+**Tested revisions:** `dd245562850e13319274e0f021ac2fed62ad7ee4` (current: security headers) and `d6cb908f5397705cb10e82c7b662b9035e82960d`. **Updated:** 2026-12-06
 
-Every row links a requirement to the code that implements it, the check that verifies it, and the **executed** result. "Pass" means the check ran at `d6cb908` and passed, unless the row names another revision. A check that has not run is marked **Not run**, never Pass.
+Every row links a requirement to the code that implements it, the check that verifies it, and the **executed** result. "Pass" means the check ran and passed at `d6cb908` **and** again at `dd24556` (full suite and release run repeated), unless the row names another revision. Row details quote the `d6cb908` run; the `dd24556` run gave the same results (performance: slowest 5.3 ms; backup drill 103 / 273 / 1). A check that has not run is marked **Not run**, never Pass.
 
-**Evidence at `d6cb908`:**
+**Current evidence:**
 
 | File | What it is | Result |
 | --- | --- | --- |
-| [evidence/tests-d6cb908.trx](evidence/tests-d6cb908.trx) | Full suite: 68 unit + 46 integration (PostgreSQL 16, Testcontainers) | **114 / 114 passed** |
-| [evidence/release-d6cb908.md](evidence/release-d6cb908.md) | Release image on the production-like stack: exact SHA, production config, lifecycle including the v1.2 rules, restart continuity, performance, backup/restore | **All sections passed** |
-| [evidence/clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md) | Fresh clone, README steps only: locked restore, build, 114 tests, client build, start, smoke | **Reproducible: yes** (25 smoke checks passed) |
-| Dependency audit | `dotnet list package --vulnerable --include-transitive` (both projects), `npm audit` (client) | **No known vulnerabilities** |
+| [evidence/tests-dd24556.trx](evidence/tests-dd24556.trx) | Full suite at `dd24556`: the 114 tests below + 6 security-header tests (IT-SEC-01 to IT-SEC-06) | **120 / 120 passed** |
+| [evidence/release-dd24556.md](evidence/release-dd24556.md) | Release run at `dd24556`: everything in the `d6cb908` run, plus security headers on the production container (smoke steps 26-28) | **All sections passed** |
+| [evidence/tests-d6cb908.trx](evidence/tests-d6cb908.trx) | Full suite at `d6cb908`: 68 unit + 46 integration (PostgreSQL 16, Testcontainers) | **114 / 114 passed** |
+| [evidence/release-d6cb908.md](evidence/release-d6cb908.md) | Release run at `d6cb908`: release image on the production-like stack: exact SHA, production config, lifecycle including the v1.2 rules, restart continuity, performance, backup/restore | **All sections passed** |
+| [evidence/clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md) | At `d6cb908` (no setup, build or dependency change since): fresh clone, README steps only: locked restore, build, 114 tests, client build, start, smoke | **Reproducible: yes** (25 smoke checks passed) |
+| Dependency audit | `dotnet list package --vulnerable --include-transitive` (both projects), `npm audit` (client). No package changed after `d6cb908` | **No known vulnerabilities** |
 
 **Earlier evidence (kept for history):**
 
@@ -58,6 +60,7 @@ Environment: Windows 11 Enterprise 10.0.26200, .NET SDK 10.0.402, Node 24.14.0, 
 | OPS-6 | No internal details in errors (FR-ERR-001) | Problem details + `/api/{**rest}` 404 | IT-OPS-08. Release §2: problem+json body | **Pass** |
 | OPS-7 | Secrets not in the repository | `appsettings.json` has an empty connection string; `.env` git-ignored; `.env.example` | `git grep -n "Password=" d6cb908 -- server` finds nothing. **Action:** the password removed from `appsettings.json` is still in Git history and must be rotated | **Pass** (files); rotation pending |
 | OPS-8 | No dependencies with known vulnerabilities | Patched packages (`d6cb908`): EF Core and DataProtection 10.0.15, Npgsql EF 10.0.4, Testcontainers 4.17.0, Vite 7.3.8 | `dotnet list package --vulnerable --include-transitive` reports none for both projects, and `npm audit` reports 0. The clean-checkout restore shows no NU1901-NU1904 warnings | **Pass** |
+| OPS-9 | Browser security headers (MDN HTTP Observatory findings: CSP, HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Cross-Origin-*) | `Http/SecurityHeaders.cs` (`54d8174`), CSRF cookie options (`dd24556`), [security-headers.md](security-headers.md) | IT-SEC-01 to IT-SEC-06, with negative controls for the 500 path and plain-HTTP sign-in. Release smoke steps 26-28 on the Production container. Headless Chrome: the client renders under the CSP with no violations | **Pass** @ `dd24556`. Observatory rescan after deploy **Not run** |
 | BR-RES-009 | R1: at most 2 active reservations per student (SRS v1.2) | `ReservationPolicy.CheckNewReservationAsync`; student row lock in `ReservationService.CreateAsync` (`d22442b`) | UT-POL-01 to UT-POL-03. IT-POL-01 (5 of 7 items stay available to others). IT-POL-02: 7 parallel requests give exactly 2 created. **Negative control** at `d22442b`: without the lock, 7 of 7 were created (3 of 3 runs). Release §3 steps 22-23: the third reservation is refused with 409 | **Pass** |
 | BR-RES-010 | R2: a reservation not picked up within 48 h expires (SRS v1.2) | `ReservationService.ExpireOverdueAsync`, `ReservationExpiryWorker`, `Expired` status, migration `SystemActorForExpiry` (`d22442b`) | UT-POL-07 to UT-POL-09 (expires at 48 h, not at 47 h; checked-out items never expire; Expired is final). IT-POL-04 (Created → Expired by "System"; item free again; staff filter). IT-POL-05 (the job runs on its own). IT-POL-06. Release §3 step 21 (`pickupByUtc` shown) | **Pass** |
 | BR-RES-011 | R2: 10-minute cooldown before re-reserving an item you cancelled (SRS v1.2) | `ReservationPolicy` (Cancelled history lookup) (`d22442b`) | UT-POL-04 to UT-POL-06 (blocked, then allowed after 10 min; other students and returns unaffected). IT-POL-03. Release §3 step 25: 409 `cooldown_active` | **Pass** |
@@ -76,4 +79,5 @@ These cannot be completed from the repository or this machine alone.
 | CI on this branch | Open the pull request for `day7-hardening` so the `server`, `client` and `release` jobs run on GitHub |
 | AC-15 hosted | Apply the Render settings, deploy, run deployment.md §3, and commit `docs/evidence/hosted-<sha>.md` |
 | Approver name | Add the stakeholder's name to the decision table in day7-risk-register.md §3 |
+| Observatory rescan | Deploy, rescan the site and record the result in security-headers.md §4 |
 | Password rotation | Rotate the PostgreSQL password that was committed in `appsettings.json` |

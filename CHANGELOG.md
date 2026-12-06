@@ -1,5 +1,27 @@
 # Changelog — CELD Group 2
 
+## Browser security headers — 2026-12-06
+
+**Commits:** `54d8174`, `dd24556` (tested revision), then documentation and evidence. **Why:** the MDN HTTP Observatory scan of the deployed site (CSP, HSTS, X-Content-Type-Options, X-Frame-Options and Referrer-Policy missing).
+**Tests:** 120 / 120 pass at `dd24556` (68 unit + 52 integration, `docs/evidence/tests-dd24556.trx`). Release verification passed (`docs/evidence/release-dd24556.md`).
+No business behaviour changed. Details: `docs/security-headers.md`.
+
+### Added
+
+- Every response, including errors, sends: `Content-Security-Policy` (only this origin; `default-src 'none'`, `frame-ancestors 'none'`), `Strict-Transport-Security: max-age=63072000; includeSubDomains` (outside Development), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp`, `Cross-Origin-Resource-Policy: same-origin`, `Permissions-Policy` (unused features off) and `X-Permitted-Cross-Domain-Policies: none`.
+- `Cache-Control: no-store` on `/api/*` and `/healthz`. The `Server: Kestrel` header is no longer sent.
+- CSRF cookie options stated explicitly: `HttpOnly`, `SameSite=Strict`, `Secure` on HTTPS requests.
+- Tests IT-SEC-01 to IT-SEC-06. Smoke test steps 26-28 check the headers on a deployed app, so the hosted check (deployment.md §3) covers them too.
+
+### Fixed
+
+- HSTS was never sent behind Render's proxy. `UseHsts()` only adds it to requests the app sees as HTTPS, and the proxy forwards plain HTTP. The header is now sent on every response outside Development (browsers ignore it over plain HTTP).
+- Caught before release: forcing the CSRF cookie to `Secure` (`SecurePolicy = Always`) makes ASP.NET throw on plain-HTTP requests, which broke sign-in on the production-like stack (500). Fixed in `dd24556`; IT-SEC-06 guards it.
+
+### Still to do
+
+- Deploy, then rescan with the Observatory. The scan that prompted this was of the old deployment.
+
 ## Release verification, clean checkout and dependency fixes — 2026-12-06
 
 **Commits:** `9913e3e`, `abfe4c7`, `d6cb908` (tested revision), then documentation and evidence.

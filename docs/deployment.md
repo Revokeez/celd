@@ -26,7 +26,7 @@ Environment variables (set in the Render dashboard, never in the repo):
 | --- | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production` | Secure cookies, HSTS, no developer pages |
 | `ConnectionStrings__Celd` | `Host=<internal host>;Port=5432;Database=<db>;Username=<user>;Password=<password>;SSL Mode=Prefer` | Npgsql key=value format, not the `postgres://` URL |
-| `ForwardedHeaders__Enabled` | `true` | **Required on Render.** Gives the real client IP to the rate limiter. Without it, every user shares the proxy's address, and 10 sign-ins per minute would be the limit for the whole site |
+| `ForwardedHeaders__Enabled` | `true` | **Required on Render.** Gives the real client IP to the rate limiter. Without it, every user shares the proxy's address, and 10 sign-ins per minute would be the limit for the whole site. It also lets the app see requests as HTTPS, so the CSRF cookie gets `Secure` ([security-headers.md](security-headers.md) §3) |
 | `AllowedHosts` | `<service>.onrender.com` | Rejects requests for other host names |
 | `Seed__Enabled` | `true` for the first deploy, then may stay `true` (seeding is idempotent) | Creates the demo accounts and items once |
 | `Seed__Users__0__Password`, `__1__`, `__2__` | Shared privately with the team | Seed account passwords |
@@ -53,7 +53,7 @@ node scripts/smoke.mjs after-restart --url $URL --expect-sha $SHA --expect-env P
   | tee -a docs/evidence/hosted-$(git rev-parse --short $SHA).md
 ```
 
-`lifecycle` checks the health endpoint, that the running commit equals the release SHA, the session cookie's attributes, sign-in, Reserve → Pickup → Return, the history, and the negative paths (competing reserve 409, another student's record 404, student pickup 403, missing CSRF token 400). `after-restart` checks the old session still works with no new sign-in, the reservation made before the restart is still there, and the history is intact.
+`lifecycle` checks the health endpoint, that the running commit equals the release SHA, the session cookie's attributes, sign-in, Reserve → Pickup → Return, the history, the negative paths (competing reserve 409, another student's record 404, student pickup 403, missing CSRF token 400), and the browser security headers (CSP, HSTS, X-Frame-Options and the rest, [security-headers.md](security-headers.md)). `after-restart` checks the old session still works with no new sign-in, the reservation made before the restart is still there, and the history is intact.
 
 Note: the smoke test creates two real reservations (one Returned, one Cancelled) in the hosted database. That is acceptable for this demo system, and they stay in history as BR-RES-008 requires.
 
@@ -61,7 +61,8 @@ Note: the smoke test creates two real reservations (one Returned, one Cancelled)
 
 | Evidence | Where | Status |
 | --- | --- | --- |
-| Release image verified end to end on the production-like stack, including the SRS v1.2 rules | [evidence/release-d6cb908.md](evidence/release-d6cb908.md) | **Executed** 2026-12-06 at `d6cb908` (earlier run: [release-10637ab.md](evidence/release-10637ab.md)) |
+| Release image verified end to end on the production-like stack, including the SRS v1.2 rules and security headers | [evidence/release-dd24556.md](evidence/release-dd24556.md) | **Executed** 2026-12-06 at `dd24556` (earlier runs: [release-d6cb908.md](evidence/release-d6cb908.md), [release-10637ab.md](evidence/release-10637ab.md)) |
 | Fresh clone reproduces build, tests and a running app from the README alone | [evidence/clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md) | **Executed** 2026-12-06 at `d6cb908` |
 | Same verification in CI on every push | CI job `release` (artifact `release-verification-<sha>`) | Runs once this branch is pushed |
+| MDN HTTP Observatory scan of the hosted site after this release | [security-headers.md](security-headers.md) §4 | **Not yet executed.** The earlier scan was of the old deployment, which has none of these headers |
 | Hosted Render deployment at the release SHA | `docs/evidence/hosted-<sha>.md` | **Not yet executed.** Needs the Render URL, the deploy and the team's passwords (section 3) |
