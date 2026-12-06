@@ -18,6 +18,11 @@ No business behaviour changed. Details: `docs/security-headers.md`.
 - HSTS was never sent behind Render's proxy. `UseHsts()` only adds it to requests the app sees as HTTPS, and the proxy forwards plain HTTP. The header is now sent on every response outside Development (browsers ignore it over plain HTTP).
 - Caught before release: forcing the CSRF cookie to `Secure` (`SecurePolicy = Always`) makes ASP.NET throw on plain-HTTP requests, which broke sign-in on the production-like stack (500). Fixed in `dd24556`; IT-SEC-06 guards it.
 
+### Merged from the team
+
+- `02abeed` (Edwin Vazquez Vega): README section on applying migrations manually; `appsettings.json` seeds nothing by default and has no connection-string entry.
+- `23da48e` (merge): `appsettings.Development.json` turns seeding on for `dotnet run`, so the README setup still creates the demo data. Verified: `docs/evidence/clean-checkout-23da48e.md` (120 tests, 28 smoke checks) and `docs/evidence/release-23da48e.md` (all sections passed).
+
 ### Still to do
 
 - Deploy, then rescan with the Observatory. The scan that prompted this was of the old deployment.

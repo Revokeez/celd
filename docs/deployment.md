@@ -28,7 +28,7 @@ Environment variables (set in the Render dashboard, never in the repo):
 | `ConnectionStrings__Celd` | `Host=<internal host>;Port=5432;Database=<db>;Username=<user>;Password=<password>;SSL Mode=Prefer` | Npgsql key=value format, not the `postgres://` URL |
 | `ForwardedHeaders__Enabled` | `true` | **Required on Render.** Gives the real client IP to the rate limiter. Without it, every user shares the proxy's address, and 10 sign-ins per minute would be the limit for the whole site. It also lets the app see requests as HTTPS, so the CSRF cookie gets `Secure` ([security-headers.md](security-headers.md) §3) |
 | `AllowedHosts` | `<service>.onrender.com` | Rejects requests for other host names |
-| `Seed__Enabled` | `true` for the first deploy, then may stay `true` (seeding is idempotent) | Creates the demo accounts and items once |
+| `Seed__Enabled` | `true` for the first deploy, then may stay `true` (seeding is idempotent) | Creates the demo accounts and items once. **Required:** seeding is off by default since `02abeed` |
 | `Seed__Users__0__Password`, `__1__`, `__2__` | Shared privately with the team | Seed account passwords |
 | `DataProtection__KeysPath` | **Remove it if it was set.** | Keys are now stored in PostgreSQL (ADR-004). A path without a persistent disk loses the keys on every restart |
 | `Reservations__MaxActivePerStudent`, `Reservations__PickupWindowHours`, `Reservations__CancelCooldownMinutes` | Leave unset to use the approved values (2, 48, 10) | Set only if the stakeholder approves different values (SRS v1.2, BR-RES-009 to BR-RES-011) |
@@ -61,8 +61,8 @@ Note: the smoke test creates two real reservations (one Returned, one Cancelled)
 
 | Evidence | Where | Status |
 | --- | --- | --- |
-| Release image verified end to end on the production-like stack, including the SRS v1.2 rules and security headers | [evidence/release-dd24556.md](evidence/release-dd24556.md) | **Executed** 2026-12-06 at `dd24556` (earlier runs: [release-d6cb908.md](evidence/release-d6cb908.md), [release-10637ab.md](evidence/release-10637ab.md)) |
-| Fresh clone reproduces build, tests and a running app from the README alone | [evidence/clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md) | **Executed** 2026-12-06 at `d6cb908` |
+| Release image verified end to end on the production-like stack, including the SRS v1.2 rules and security headers | [evidence/release-23da48e.md](evidence/release-23da48e.md) | **Executed** 2026-12-06 at `23da48e` (earlier runs: [release-dd24556.md](evidence/release-dd24556.md), [release-d6cb908.md](evidence/release-d6cb908.md), [release-10637ab.md](evidence/release-10637ab.md)) |
+| Fresh clone reproduces build, tests and a running app from the README alone | [evidence/clean-checkout-23da48e.md](evidence/clean-checkout-23da48e.md) | **Executed** 2026-12-06 at `23da48e` (earlier: [clean-checkout-d6cb908.md](evidence/clean-checkout-d6cb908.md)) |
 | Same verification in CI on every push | CI job `release` (artifact `release-verification-<sha>`) | Runs once this branch is pushed |
 | MDN HTTP Observatory scan of the hosted site after this release | [security-headers.md](security-headers.md) §4 | **Not yet executed.** The earlier scan was of the old deployment, which has none of these headers |
 | Hosted Render deployment at the release SHA | `docs/evidence/hosted-<sha>.md` | **Not yet executed.** Needs the Render URL, the deploy and the team's passwords (section 3) |

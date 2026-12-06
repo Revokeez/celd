@@ -14,8 +14,8 @@ an Equipment Service and a Reservation Service, with service-unit tests as the m
 
 > **Status (Day 7, 2026-12-06, revision `dd24556`):** UC-001 to UC-005 complete, plus the approved SRS v1.2 reservation rules
 > (cap of 2, 48-hour pickup window, 10-minute cooldown), and browser security headers (CSP, HSTS and others: [docs/security-headers.md](docs/security-headers.md)).
-> **120 / 120 tests pass** (68 unit + 52 integration on PostgreSQL 16), and the release image passed end-to-end verification at `dd24556`.
-> At `d6cb908` a fresh clone reproduced the build, tests and running app from this README alone, and no dependency has a known vulnerability.
+> **120 / 120 tests pass** (68 unit + 52 integration on PostgreSQL 16), and the release image passed end-to-end verification at `23da48e`.
+> A fresh clone reproduced the build, tests and running app from this README alone (latest at `23da48e`), and no dependency has a known vulnerability.
 > Traceability with executed results: [docs/rtm.md](docs/rtm.md). Day 7 risks: [docs/day7-risk-register.md](docs/day7-risk-register.md).
 > Items still open are listed in [docs/rtm.md §3](docs/rtm.md#3-still-open).
 
