@@ -2,6 +2,7 @@ using System.Net;
 using Celd.Api.Http;
 using Celd.Tests.Support;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Npgsql;
 
 namespace Celd.Tests.Integration;
@@ -93,6 +94,17 @@ public sealed class SecurityHeadersTests(PostgresFixture postgres) : Integration
         Assert.Contains("httponly", cookie);
         Assert.Contains("secure", cookie);
         Assert.Contains("samesite=strict", cookie);
+    }
+
+    [Fact] // IT-SEC-06 — regression: behind a TLS-terminating proxy the app may see plain HTTP; sign-in must still work
+    public async Task Csrf_token_and_sign_in_work_when_the_app_sees_plain_http()
+    {
+        var http = new ApiClient(Factory.CreateDefaultClient(new Uri("http://localhost"), new CookieContainerHandler(new CookieContainer())));
+
+        var csrf = await http.GetAsync("/api/auth/csrf");
+        Assert.Equal(HttpStatusCode.OK, csrf.StatusCode);
+        var login = await http.LoginAsync(TestUsers.Student1, TestUsers.Password);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     [Fact] // IT-SEC-05 — negative control: no HSTS in Development, so http://localhost is not pinned to HTTPS

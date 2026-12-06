@@ -65,13 +65,15 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
-// The CSRF cookie gets the same protection as the session cookie. By default ASP.NET marks it Secure only
-// when the request arrived over HTTPS, which behind a TLS-terminating proxy it may not have.
+// CSRF cookie: HttpOnly and SameSite=Strict, stated explicitly. It is Secure whenever the request is HTTPS.
+// SecurePolicy must NOT be Always: unlike the session cookie, antiforgery then throws on every request it
+// sees as plain HTTP, which breaks sign-in behind a TLS-terminating proxy unless forwarded headers are on
+// (IT-SEC-06). On Render, ForwardedHeaders__Enabled=true makes requests HTTPS, so the cookie is Secure.
 builder.Services.AddAntiforgery(options =>
 {
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = cookieSecurity;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 
 // Do not announce the web server software ("Server: Kestrel").
